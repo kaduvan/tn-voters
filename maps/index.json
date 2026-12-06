@@ -1,0 +1,84 @@
+{
+  "districts": {
+    "Ariyalur": "ariyalur.geojson",
+    "Chengalpattu": "chengalpattu.geojson",
+    "Chennai": "chennai.geojson",
+    "Coimbatore": "coimbatore.geojson",
+    "Cuddalore": "cuddalore.geojson",
+    "Dharmapuri": "dharmapuri.geojson",
+    "Dindigul": "dindigul.geojson",
+    "Erode": "erode.geojson",
+    "Kallakurichi": "kallakurichi.geojson",
+    "Kanchipuram": "kanchipuram.geojson",
+    "Kanniyakumari": "kanniyakumari.geojson",
+    "Karur": "karur.geojson",
+    "Krishnagiri": "krishnagiri.geojson",
+    "Madurai": "madurai.geojson",
+    "Mayiladuthurai": "mayiladuthurai.geojson",
+    "Nagapattinam": "nagapattinam.geojson",
+    "Namakkal": "namakkal.geojson",
+    "Perambalur": "perambalur.geojson",
+    "Pudukkottai": "pudukkottai.geojson",
+    "Ramanathapuram": "ramanathapuram.geojson",
+    "Ranipet": "ranipet.geojson",
+    "Salem": "salem.geojson",
+    "Sivaganga": "sivaganga.geojson",
+    "Tenkasi": "tenkasi.geojson",
+    "Thanjavur": "thanjavur.geojson",
+    "The Nilgiris": "the-nilgiris.geojson",
+    "Theni": "theni.geojson",
+    "Thiruvallur": "thiruvallur.geojson",
+    "Thiruvarur": "thiruvarur.geojson",
+    "Tiruchirappalli": "tiruchirappalli.geojson",
+    "Tirunelveli": "tirunelveli.geojson",
+    "Tirupathur": "tirupathur.geojson",
+    "Tiruppur": "tiruppur.geojson",
+    "Tiruvannamalai": "tiruvannamalai.geojson",
+    "Tuticorin": "tuticorin.geojson",
+    "Vellore": "vellore.geojson",
+    "Villupuram": "villupuram.geojson",
+    "Virudhunagar": "virudhunagar.geojson"
+  },
+  "colors": [
+    "#e0f0e9",
+    "#a8d7c6",
+    "#69b69e",
+    "#298770",
+    "#075a49"
+  ],
+  "layers": [
+    {
+      "key": "coverage",
+      "label": "Sections mapped to villages",
+      "unit": "%",
+      "cuts": [
+        20,
+        40,
+        60,
+        80
+      ]
+    },
+    {
+      "key": "left_off",
+      "label": "Electors left off the draft roll",
+      "unit": "%",
+      "cuts": [
+        5,
+        10,
+        15,
+        20
+      ]
+    },
+    {
+      "key": "deletions",
+      "label": "Final-roll deletions",
+      "unit": "",
+      "cuts": [
+        500,
+        1000,
+        2000,
+        4000
+      ]
+    }
+  ]
+}

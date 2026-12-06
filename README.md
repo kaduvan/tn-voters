@@ -1,0 +1,44 @@
+# Tamil Nadu electoral roll atlas
+
+Explore the 2026 Special Intensive Revision at two scales: assembly constituencies across Tamil Nadu and village polygons within each district.
+
+**[Download the interactive atlas](https://raw.githubusercontent.com/kaduvan/tn-voters/main/tamil-nadu-atlas.html)** and open the saved HTML in a modern browser. It works offline. Choose a map, click a shape or select a place to inspect its value. For the village map, choose a district first.
+
+### Maps on GitHub
+
+| Map | What the colour measures |
+| --- | --- |
+| [Village match coverage](maps/assembly/coverage.geojson) | Percentage of supplied locality sections whose LGD village code has a boundary. Eight constituencies have no section rows and appear grey. |
+| [Electors left off the draft roll](maps/assembly/left_off.geojson) | Source-reported percentage: people on the Absent, Shifted, Dead or Duplicate lists divided by those people plus draft electors. |
+| [Final-roll deletions](maps/assembly/deletions.geojson) | Count of deletions in the later final-roll stage. Constituencies differ in electorate size. |
+| [Booths linked to villages, by district](maps/) | Distinct assembly constituency and polling-part pairs with at least one section linked to a village. Colours distinguish 1, 2–5 and 6+ booths. Grey means no linked section. |
+
+### How much of the section lookup maps?
+
+Of **408,736** section records, **143,035 (35.0%)** matched a polygon by exact LGD village code. **246,449** had no usable code, and **19,252** carried one of **829** codes absent from the Tamil Nadu boundary extract. The matched records cover **9,711 distinct LGD codes** across the dataset. [Full join report](maps/join-report.json)
+
+The source inferred village assignments from roll localities using methods including names, context and fuzzy matching. An exact code join preserves that upstream uncertainty. An urban section may have no village assignment. A polygon shows the area of the linked village, not a polling-station coordinate or booth catchment. A booth can serve several villages. Where multiple polygons share a code they display the same count. Summing polygon counts would double-count booths.
+
+Constituency measures join by assembly constituency number. Draft omissions and final deletions refer to different stages. Blank source measures stay missing. The supplied counts were machine-read from published documents. Check the original list when citing a figure.
+
+### Sources and credit
+
+- Electoral rolls and ASDD lists: **Election Commission of India; compiled by Diagram Chasing**. Supplied Tamil Nadu download, built 5 December 2026. Atlas adaptations include section aggregation and geographic joins. [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+- Assembly boundaries: **DataMeet India**, simplified in the supplied archive. The atlas adds constituency measures and styling. [CC BY 2.5 India](https://creativecommons.org/licenses/by/2.5/in/)
+- Village boundaries: **LGD/BharatMaps**, distributed by ramSeraph / Indian Open Maps, with credit to DataMeet. The atlas filters state LGD 33 and simplifies polygons for display with a 0.0002-degree tolerance. [Village boundary release and source terms](https://github.com/ramSeraph/indian_admin_boundaries/releases/tag/villages)
+
+### Rebuild
+
+From the repository root with Python 3, obtain the supplied electoral archive as `tamil-nadu.zip`. Install `pyarrow` and `shapely` in a virtual environment for the boundary extraction.
+
+```sh
+curl -fL https://github.com/ramSeraph/indian_admin_boundaries/releases/download/villages/LGD_Villages.parquet -o /tmp/LGD_Villages.parquet
+echo 'a63d22fb5de46e9e08b60fa4270072352550b9ca1fe2a63a283ef0f362edcaa4  /tmp/LGD_Villages.parquet' | sha256sum -c -
+python3 scripts/boundaries.py /tmp/LGD_Villages.parquet boundaries
+unzip -p tamil-nadu.zip tamil-nadu/booth_to_village.csv > /tmp/booth_to_village.csv
+python3 scripts/map_booths.py /tmp/booth_to_village.csv --lgd lgd_village_code --booth ac --booth part
+python3 scripts/constituencies.py tamil-nadu.zip
+python3 scripts/offline.py
+```
+
+Open `tamil-nadu-atlas.html`, or serve the repository root with `python3 -m http.server` for the smaller, on-demand `index.html` viewer.

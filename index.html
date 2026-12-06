@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tamil Nadu electoral roll atlas</title>
+<link rel="stylesheet" href="atlas.css">
+<script type="module" src="atlas.js"></script>
+</head>
+<body><header><h1>Tamil Nadu electoral roll atlas</h1><span>2026 revision</span></header>
+<main><aside>
+<label for="layer">Map</label><select id="layer"></select>
+<div id="districtControl" hidden><label for="district">District</label><select id="district"></select></div>
+<p id="description"></p>
+<h2>Legend</h2><div id="legend"></div>
+<label for="place" id="placeLabel">Inspect a constituency</label><select id="place"></select>
+<output id="detail" aria-live="polite"></output>
+<a id="download" download>Download this GeoJSON</a>
+</aside><section aria-label="Geographic map"><svg id="chart" role="img" aria-label="Selected map of Tamil Nadu"></svg><p id="status" role="status"></p></section></main>
+<footer>Electoral data © Election Commission of India; compiled by Diagram Chasing. Boundaries from DataMeet and LGD/BharatMaps. <a href="https://github.com/kaduvan/tn-voters#readme">Sources and methods</a></footer></body></html>
