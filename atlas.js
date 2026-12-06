@@ -27,6 +27,7 @@ const villageColors = ['#9dd7bd','#3c9f83','#00614e'];
 
 const stateColors = ['#d9e4c3','#a6c298','#76a785','#417f6b','#215b51'];
 const stateCuts = [500000,1000000,1500000,2500000];
+let stateFrame, lookupReady;
 let anchorShape, districtsGeo, mapFrame, camera, zoomTarget, suppressClick = false;
 const sx = Math.cos(11 * Math.PI / 180);
 function stats(parent, entries) {
@@ -140,13 +141,13 @@ async function render() {
   let features;
   if (village) {
     const file=index.districts[district].replace('.geojson','.json');
-    const [base,extra]=await Promise.all([read(url),read('maps/locations/'+file)]);
+    const [base,extra]=await Promise.all([read(url),read('maps/locations/'+file),loadLookup()]);
     features=[...base.features,...extra];
   } else {
     features=(state?districtsGeo:await read(url)).features;
   }
   if (request!==sequence) return;
-  el('pointKey').hidden=!features.some(f=>f.geometry.type==='Point');
+  el('pointKey').hidden=!features.some(f=>f.geometry?.type==='Point');
   el('trail').textContent=state?' / Districts':village?' / '+district+' / Villages':' / Constituencies';
   el('mapTitle').textContent=village?district:'Tamil Nadu';
   el('hint').textContent=state?'Choose a district to explore its villages.':village?'Choose a village to see its localities and booths.':'Choose a constituency to inspect the roll.';
@@ -176,13 +177,13 @@ async function render() {
       const h=w*mapFrame[3]/mapFrame[2];setCamera([zoomTarget[0]-w/2,zoomTarget[1]-h*(innerWidth<=800?.32:.5),w,h]);
     }
     el('place').value=String(i);
-    if (openRecord) { if (village) showVillage(p.lgd,p.village); else chooseSeat(String(p.ac)).catch(error); }
+    if (openRecord) { if (village) showVillage(p.lgd,p.village); else loadLookup().then(()=>chooseSeat(String(p.ac))).catch(error); }
     el('detail').textContent='';
   }
   for (const [i,feature] of features.entries()) {
-    const p=feature.properties,g=feature.geometry,point=g.type==='Point';
-    const polygons=point?[]:g.type==='Polygon'?[g.coordinates]:g.coordinates;
-    const d=polygons.flatMap(poly=>poly.map(ring=>ring.map(([lon,lat],j)=>{
+    const p=feature.properties,g=feature.geometry,point=g?.type==='Point';
+    const polygons=state || point?[]:g.type==='Polygon'?[g.coordinates]:g.coordinates;
+    const d=state?feature.outline:polygons.flatMap(poly=>poly.map(ring=>ring.map(([lon,lat],j)=>{
       const x=lon*sx,y=-lat;
       minX=Math.min(x,minX);maxX=Math.max(x,maxX);minY=Math.min(y,minY);maxY=Math.max(y,maxY);
       return (j?'L':'M')+x.toFixed(5)+' '+y.toFixed(5);
@@ -215,7 +216,7 @@ async function render() {
     }
   }
   const pad=Math.max(maxX-minX,maxY-minY)*.05;
-  mapFrame=[minX-pad,minY-pad,maxX-minX+2*pad,maxY-minY+2*pad];zoomTarget=null;
+  mapFrame=state?[...stateFrame]:[minX-pad,minY-pad,maxX-minX+2*pad,maxY-minY+2*pad];zoomTarget=null;
   svg.replaceChildren(...paths.filter(p=>p.localName==='path'),...paths.filter(p=>p.localName==='circle'),...labels);
   if (state) {const sea=document.createElementNS(svg.namespaceURI,'text');sea.textContent='Bay of Bengal';sea.setAttribute('x',79.8*sx);sea.setAttribute('y',-10.4);sea.setAttribute('class','waterlabel');svg.append(sea);}
   setCamera([...mapFrame]);
@@ -238,7 +239,11 @@ async function render() {
   el('status').textContent=state?'38 districts':village?fmt(features.length)+' mapped features':'234 constituencies';
   overview(state,village,district,features,select);
 }
-function error(e) { el('status').textContent = e.message; }
+function error(e) {
+  el('status').textContent=e.message;
+  el('noticeText').textContent='Some map details could not load. '+e.message;
+  el('loadNotice').hidden=false;
+}
 let directory, catalog, villages, gps, districtRows, searchEntries, detailVersion = 0;
 const fmt = n => n == null || n === '' ? '—' : Number(n).toLocaleString('en-IN');
 function tag(name, text) {
@@ -444,6 +449,12 @@ async function locateVillage(code) {
   await render();
   if (ticket === detailVersion) selectVillageOnMap?.(code);
 }
+function loadLookup() {
+  if (!lookupReady) {
+    lookupReady=initLookup().catch(e=>{lookupReady=null;throw e;});
+  }
+  return lookupReady;
+}
 async function initLookup() {
   [catalog,villages,gps,districtRows,directory] = await Promise.all([
     ...['catalog','villages','panchayats','districts'].map(k=>read('maps/local/'+k+'.json')),read('maps/locations/directory.json')
@@ -459,6 +470,7 @@ async function initLookup() {
     })
   ];
   const input = el('query'), results = el('results');
+  input.disabled=false; input.placeholder='Search village, panchayat or LGD code';
   input.oninput = () => {
     results.replaceChildren();
     const q = input.value.trim().toLocaleLowerCase();
@@ -477,8 +489,16 @@ async function initLookup() {
   };
 }
 try {
-  [index,districtsGeo] = await Promise.all([read('maps/index.json'),read('maps/overview/districts.geojson')]);
-  new ResizeObserver(positionPopup).observe(el('popup'));
+  index=JSON.parse(el('map-config').textContent);
+  stateFrame=el('chart').getAttribute('viewBox').split(/\s+/).map(Number);
+  districtsGeo={features:Array.from(el('chart').querySelectorAll('path[data-properties]'),path=>({
+    properties:JSON.parse(path.dataset.properties),outline:path.getAttribute('d')
+  }))};
+  el('retry').onclick=async()=>{
+    el('loadNotice').hidden=true;
+    try { await loadLookup(); await render(); } catch(e) { error(e); }
+  };
+  if (window.ResizeObserver) new ResizeObserver(positionPopup).observe(el('popup'));
   window.addEventListener('resize',positionPopup);
   const closePopup=()=>{el('popup').hidden=true; ++detailVersion;};
   el('closePop').onclick=closePopup;
@@ -491,6 +511,6 @@ try {
     clearRecord(); el('popup').hidden=true; el('tools').open=false;
     render().catch(error);
   };
-  await initLookup();
   await render();
+  loadLookup().catch(error);
 } catch(e) { error(e); }

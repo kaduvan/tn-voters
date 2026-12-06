@@ -70,6 +70,7 @@ done
 echo '581900545a64f744d6208120e162992a7427071bd54e2b18d7d31c084e095de3  /tmp/SOI_villages.parquet' | sha256sum -c -
 echo '7faf2357ed5ec129b2d162ff8797b0dbf4827f16bd583a383cee9cf824def65a  /tmp/SOI_VILLAGE_POINT.parquet' | sha256sum -c -
 python3 scripts/village_locations.py /tmp/directory.csv /tmp/SOI_villages.parquet /tmp/SOI_VILLAGE_POINT.parquet
+python3 scripts/startup_map.py
 python3 scripts/offline.py
 ```
 

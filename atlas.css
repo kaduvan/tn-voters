@@ -493,3 +493,16 @@ body { display: flex; flex-direction: column; height: 100dvh; }
   .zoom { right: 6px; bottom: 6px; gap: 1px; }
   .zoom button { width: 28px; height: 30px; }
 }
+#loadNotice {
+  position: absolute;
+  z-index: 5;
+  left: 50%;
+  bottom: 4rem;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 90%;
+  padding: .65rem .9rem;
+  border: 1px solid #ac8350;
+  border-radius: 6px;
+  background: #fff8e8;
+}

@@ -16,7 +16,7 @@ function unpack(path) {
 }
 async function read(path) { return unpack(path).json(); }
 """ + js[end:]
-html = html.replace('<link rel="stylesheet" href="atlas.css">', '<style>' + Path("atlas.css").read_text() + '</style>')
-html = html.replace('<script type="module" src="atlas.js"></script>',
+html = html.replace('<link rel="stylesheet" href="atlas.css?v=2">', '<style>' + Path("atlas.css").read_text() + '</style>')
+html = html.replace('<script type="module" src="atlas.js?v=2"></script>',
                     '<script type="module">const payloads = ' + json.dumps(payloads) + ';\n' + js + '</script>')
 Path("tamil-nadu-atlas.html").write_text(html)
