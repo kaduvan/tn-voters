@@ -11,6 +11,10 @@ Find a village, panchayat, booth or roll locality in the 2026 Tamil Nadu elector
 
 All 11 CSV tables are indexed in the atlas. Draft omission counts join to roll booths only on the supplied roll-part crosswalk within a constituency. The 367 ASDD list parts without a roll link remain available as separate entries in the booth finder. Blanks remain unpublished or missing; zero is displayed as zero. Search covers the full LGD directory, all village IDs in the roll lookup, and additional IDs present in the boundary sources.
 
+### Find a booth and its villages
+
+Tap a district, then tap a numbered coverage marker to choose among its linked booths. Numbers count distinct constituency/part pairs across the grouped villages. Markers are placed at representative village locations. To go directly to a known booth, choose **Find a booth**, select the assembly constituency, then select its roll booth number. The map highlights every mapped village linked by the booth’s locality sections, and the booth record lists the LGD IDs and section counts. Gummidipoondi (AC 1), Booth 22 links to Egumadurai, Sanaputhur and Annappa Naickankuppam. The coverage overlay represents village locations. The supplied tables contain no polling-station coordinates.
+
 ### Village locations
 
 The 5 December 2026 LGD directory lists **18,681** Tamil Nadu village IDs. The map locates **16,393**: 15,745 have primary LGD/BharatMaps boundaries, 463 have supplementary Survey of India boundaries and 185 have survey points. For the **2,288** without a supported location, selecting a search result opens the record on its district map. These records have no village marker.
@@ -70,6 +74,7 @@ done
 echo '581900545a64f744d6208120e162992a7427071bd54e2b18d7d31c084e095de3  /tmp/SOI_villages.parquet' | sha256sum -c -
 echo '7faf2357ed5ec129b2d162ff8797b0dbf4827f16bd583a383cee9cf824def65a  /tmp/SOI_VILLAGE_POINT.parquet' | sha256sum -c -
 python3 scripts/village_locations.py /tmp/directory.csv /tmp/SOI_villages.parquet /tmp/SOI_VILLAGE_POINT.parquet
+python3 scripts/booth_markers.py
 python3 scripts/startup_map.py
 python3 scripts/offline.py
 ```
