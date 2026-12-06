@@ -1,23 +1,20 @@
 <!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Tamil Nadu electoral roll atlas</title>
-<link rel="stylesheet" href="atlas.css">
-<script type="module" src="atlas.js"></script>
-</head>
-<body><header><h1>Tamil Nadu voter map</h1><span>2026 revision</span></header>
-<div class="lookup"><div class="searchbox"><label for="query">Find a village or panchayat</label>
-<input id="query" type="search" placeholder="Type a name in English or Tamil, or an LGD code" autocomplete="off"><div id="results"></div></div>
-<details id="direct"><summary>Find a booth by number</summary><label for="seat">Assembly constituency</label><select id="seat"></select><label for="part">Roll booth or unlinked list part</label><select id="part"></select></details></div>
-<article id="record" hidden aria-live="polite"></article>
-<main><aside>
-<label for="layer">Map</label><select id="layer"></select>
-<div id="districtControl" hidden><label for="district">District</label><select id="district"></select><label for="metric">Colour villages by</label><select id="metric"><option value="booth_count">Linked booths</option><option value="linked_sections">Locality sections</option><option value="linked_section_voters">Voters in linked sections</option></select></div>
-<p id="description"></p>
-<h2>Legend</h2><div id="legend"></div>
-<label for="place" id="placeLabel">Inspect a constituency</label><select id="place"></select>
-<output id="detail" aria-live="polite"></output>
-<a id="download" download>Download this GeoJSON</a>
-</aside><section aria-label="Geographic map"><svg id="chart" role="img" aria-label="Selected map of Tamil Nadu"></svg><p id="status" role="status"></p></section></main>
-<footer>Electoral data © Election Commission of India; compiled by Diagram Chasing. Boundaries from DataMeet and LGD/BharatMaps. <a href="https://github.com/kaduvan/tn-voters#readme">Sources and methods</a></footer></body></html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tamil Nadu · Electoral Atlas</title><link rel="stylesheet" href="atlas.css">
+<script type="module" src="atlas.js"></script></head><body>
+<header class="mast"><div class="brand"><span class="brandmark" aria-hidden="true">◎</span> Electoral Atlas</div><span class="edition">Tamil Nadu &nbsp;/&nbsp; 2026 revision</span>
+<div class="searchbox"><input id="query" type="search" aria-label="Search villages and panchayats" placeholder="Search village, panchayat or LGD code" autocomplete="off"><div id="results"></div></div></header>
+<main><nav class="crumbs" aria-label="Map navigation"><button id="home">Tamil Nadu</button><span id="trail"></span></nav>
+<div class="layout"><section class="mapcard" aria-label="Interactive electoral map">
+<div class="mapheading"><div><h1 id="mapTitle">Tamil Nadu</h1><p id="hint">Choose a district on the map to explore its villages.</p></div>
+<label class="mode">Map view<select id="layer"></select></label></div>
+<div class="canvas"><div class="compass" aria-hidden="true">N<br>↑</div><svg id="chart" role="img" aria-label="Tamil Nadu districts"></svg>
+<div id="tip" hidden></div><div class="zoom"><button id="zoomIn" aria-label="Zoom in">+</button><button id="zoomOut" aria-label="Zoom out">−</button><button id="fit" aria-label="Fit map">⤢</button></div></div>
+<div class="mapfoot"><div><strong id="legendTitle">Final-roll electors</strong><div id="legend"></div></div><a id="download" download>GeoJSON ↓</a></div>
+</section><aside><div id="overview"></div><article id="record" hidden aria-live="polite"></article>
+<div id="districtControl" hidden><label for="district">Switch district</label><select id="district"></select><label for="metric">Colour villages by</label><select id="metric"><option value="booth_count">Linked booths</option><option value="linked_sections">Locality sections</option><option value="linked_section_voters">Voters in linked sections</option></select></div>
+<label id="placeLabel" for="place">Choose on the map</label><select id="place"></select>
+<details id="direct"><summary>Find a booth by number</summary><label for="seat">Assembly constituency</label><select id="seat"></select><label for="part">Roll booth or unlinked list part</label><select id="part"></select></details>
+<p id="detail" aria-live="polite"></p></aside></div>
+<div class="notes"><p id="description"></p><span id="status" role="status"></span></div></main>
+<footer>Election Commission of India · Compiled by Diagram Chasing &nbsp; / &nbsp; Boundaries from LGD/BharatMaps and DataMeet <a href="https://github.com/kaduvan/tn-voters#readme">Sources &amp; methods ↗</a></footer></body></html>

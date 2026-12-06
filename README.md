@@ -2,7 +2,7 @@
 
 Find a village, panchayat, booth or roll locality in the 2026 Tamil Nadu electoral roll revision.
 
-**[Download the interactive atlas](https://raw.githubusercontent.com/kaduvan/tn-voters/main/tamil-nadu-atlas.html)** and open the saved HTML in a modern browser. It works offline. Search by village or panchayat name or LGD code. For example, enter **628548** for Egumadurai, open **Localities in this village** to see the section counts, or choose **Gummidipoondi · Booth 1** to see its roll figures. You can also pick a village on the district map.
+**[Download the interactive atlas](https://raw.githubusercontent.com/kaduvan/tn-voters/main/tamil-nadu-atlas.html)** and open the saved HTML in a modern browser. It works offline. Start on the Tamil Nadu map. Choose any of its 38 districts to see village boundaries and district roll figures. Select a village to centre the map on it, inspect the linked sections, and open a booth. The Tamil Nadu breadcrumb restores the statewide map. Use the + and − buttons to zoom, then drag to pan. Search by village or panchayat name or LGD code. For example, enter **628548** for Egumadurai, open **Localities in this village** to see the section counts, or choose **Gummidipoondi · Booth 1** to see its roll figures. You can also pick a village on the district map.
 
 - **Village:** linked booths, locality sections and voters in those sections. A voter subtotal is displayed only when every linked section has a published count. Use the colour selector to map any of these three measures.
 - **Booth:** final electors, additions, deletions, notices, draft omissions by reason and all supplied locality records. Whole-booth totals can cover several villages. Use **Find a booth by number** for urban areas and other places without a village link.
@@ -34,6 +34,8 @@ Constituency measures join by assembly constituency number. Draft omissions and 
 - Assembly boundaries: **DataMeet India**, simplified in the supplied archive. The atlas adds constituency measures and styling. [CC BY 2.5 India](https://creativecommons.org/licenses/by/2.5/in/)
 - Village boundaries: **LGD/BharatMaps**, distributed by ramSeraph / Indian Open Maps, with credit to DataMeet. The atlas filters state LGD 33 and simplifies polygons for display with a 0.0002-degree tolerance. [Village boundary release and source terms](https://github.com/ramSeraph/indian_admin_boundaries/releases/tag/villages)
 
+District outlines come from the LGD/BharatMaps district release. The atlas joins the 38 outlines to the supplied district roll summaries, accounting for the names Kancheepuram/Kanchipuram, Viluppuram/Villupuram and Thoothukudi/Tuticorin. [District boundary release](https://github.com/ramSeraph/indian_admin_boundaries/releases/tag/districts)
+
 ### Rebuild
 
 From the repository root with Python 3, obtain the supplied electoral archive as `tamil-nadu.zip`. Install `pyarrow` and `shapely` in a virtual environment for the boundary extraction.
@@ -46,6 +48,9 @@ unzip -p tamil-nadu.zip tamil-nadu/booth_to_village.csv > /tmp/booth_to_village.
 python3 scripts/map_booths.py /tmp/booth_to_village.csv --lgd lgd_village_code --booth ac --booth part
 python3 scripts/constituencies.py tamil-nadu.zip
 python3 scripts/local_data.py tamil-nadu.zip
+curl -fL https://github.com/ramSeraph/indian_admin_boundaries/releases/download/districts/LGD_Districts.parquet -o /tmp/LGD_Districts.parquet
+echo '3482b2d53e42a62b80fa36b156995ddee8a33e6c73c8c2b2764084234967571a  /tmp/LGD_Districts.parquet' | sha256sum -c -
+python3 scripts/district_overview.py /tmp/LGD_Districts.parquet
 python3 scripts/offline.py
 ```
 
