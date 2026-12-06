@@ -457,3 +457,39 @@ article button {
     height:34px;
   }
 }
+
+/* The map owns the viewport. Every lookup and record opens over its canvas. */
+html, body { height: 100%; overflow: hidden; }
+body { display: flex; flex-direction: column; height: 100dvh; }
+.mast { flex: none; position: relative; z-index: 6; }
+.mapspace { position: relative; flex: 1; min-height: 0; width: 100%; max-width: none; padding: 0; }
+.mapspace .canvas { height: 100%; min-height: 0; max-height: none; border: 0; }
+.maphead { position: absolute; top: 16px; left: 22px; pointer-events: none; max-width: min(60%, 480px); padding: 10px 14px; border-radius: 8px; background: #faf9f3ee; }
+.maphead .crumbs { height: auto; pointer-events: auto; }
+.maphead h1 { font-size: clamp(1.6rem, 3.6vw, 3.4rem); margin: .15em 0; }
+.maphead p { font-size: .85rem; }
+.maptools,.map-popup,.mapspace .mapfoot { background: var(--paper); box-shadow: 0 4px 18px #153e3624; border: 1px solid var(--line); border-radius: 8px; }
+.maptools { position: absolute; z-index: 4; right: 16px; top: 16px; max-height: calc(100% - 32px); overflow: auto; }
+.maptools > summary { padding: 9px 14px; }
+.maptools[open] { width: min(310px, 92%); }
+.toolbody { padding: 0 14px 14px; }
+.toolbody p,.toolbody a { font-size: .78rem; margin: 8px 0; }
+.map-popup { position: absolute; z-index: 3; right: max(18px, 3vw); top: 19%; width: min(365px, 32%); max-height: 65%; overflow: auto; overscroll-behavior: contain; padding: 16px; }
+.map-popup h2 { padding-right: 26px; font-size: 1.65rem; }
+#closePop { position: sticky; top: 0; float: right; z-index: 2; border-radius: 50%; font-size: 20px; line-height: 1; width: 30px; height: 30px; padding: 0; }
+.mapspace .mapfoot { position: absolute; bottom: 15px; left: 15px; min-height: 0; max-width: 68%; padding: 9px 13px; }
+#pointKey { font-size: .75rem; color: #783e17; margin-top: 3px; }
+.survey-point { stroke: #fff5db; stroke-width: 1.2; vector-effect: non-scaling-stroke; cursor: pointer; }
+.survey-point.selected,.survey-point:hover { stroke: #2f1a0e; stroke-width: 2; }
+.zoom { z-index: 2; }
+@media (max-width: 800px) {
+  .maphead { top: 8px; left: 8px; padding: 5px 8px; max-width: 64%; }
+  .maphead p { font-size: .75rem; }
+  .maptools { top: 8px; right: 8px; }
+  .map-popup { top: auto; right: 6px; left: 6px; bottom: 6px; width: auto; max-height: 42%; padding: 12px; }
+  .mapspace .mapfoot { bottom: 6px; left: 6px; max-width: 68%; padding: 5px 8px; }
+  .canvas:has(.map-popup:not([hidden])) .mapfoot { display: none; }
+  .canvas:has(.map-popup:not([hidden])) .zoom { bottom: calc(42% + 12px); }
+  .zoom { right: 6px; bottom: 6px; gap: 1px; }
+  .zoom button { width: 28px; height: 30px; }
+}

@@ -16,14 +16,6 @@ function unpack(path) {
 }
 async function read(path) { return unpack(path).json(); }
 """ + js[end:]
-js = js.replace("  el('download').href = url;", """
-  const download = el('download');
-  const file = await unpack(url).blob();
-  if (request !== sequence) return;
-  if (download.href.startsWith('blob:')) URL.revokeObjectURL(download.href);
-  download.href = URL.createObjectURL(file);
-  download.download = url.split('/').at(-1);
-""")
 html = html.replace('<link rel="stylesheet" href="atlas.css">', '<style>' + Path("atlas.css").read_text() + '</style>')
 html = html.replace('<script type="module" src="atlas.js"></script>',
                     '<script type="module">const payloads = ' + json.dumps(payloads) + ';\n' + js + '</script>')

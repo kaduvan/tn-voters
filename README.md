@@ -2,14 +2,22 @@
 
 Find a village, panchayat, booth or roll locality in the 2026 Tamil Nadu electoral roll revision.
 
-**[Download the interactive atlas](https://raw.githubusercontent.com/kaduvan/tn-voters/main/tamil-nadu-atlas.html)** and open the saved HTML in a modern browser. It works offline. Start on the Tamil Nadu map. Choose any of its 38 districts to see village boundaries and district roll figures. Select a village to centre the map on it, inspect the linked sections, and open a booth. The Tamil Nadu breadcrumb restores the statewide map. Use the + and − buttons to zoom, then drag to pan. Search by village or panchayat name or LGD code. For example, enter **628548** for Egumadurai, open **Localities in this village** to see the section counts, or choose **Gummidipoondi · Booth 1** to see its roll figures. You can also pick a village on the district map.
+**[Open the full-page electoral atlas](https://kaduvan.github.io/tn-voters/)**. Start on the Tamil Nadu map. Choose any of its 38 districts to see village boundaries and district roll figures. Select a village to centre the map on it, inspect the linked sections, and open a booth. The Tamil Nadu breadcrumb restores the statewide map. Use the + and − buttons to zoom, then drag to pan. Search by village or panchayat name or LGD code. For example, enter **628548** for Egumadurai, open **Localities in this village** to see the section counts, or choose **Gummidipoondi · Booth 1** to see its roll figures. You can also pick a village on the district map.
 
 - **Village:** linked booths, locality sections and voters in those sections. A voter subtotal is displayed only when every linked section has a published count. Use the colour selector to map any of these three measures.
 - **Booth:** final electors, additions, deletions, notices, draft omissions by reason and all supplied locality records. Whole-booth totals can cover several villages. Use **Find a booth by number** for urban areas and other places without a village link.
 - **Panchayat:** the supplied panchayat totals and per-1,000 rates. Select a linked village for its sections and booths.
 - **Constituency and district:** open the constituency from the booth finder for roll totals, age/sex/reason tables, deletion codes, last election results, flagged booths and numbering checks.
 
-All 11 CSV tables are indexed in the atlas. Draft omission counts join to roll booths only on the supplied roll-part crosswalk within a constituency. The 367 ASDD list parts without a roll link remain available as separate entries in the booth finder. Blanks remain unpublished or missing; zero is displayed as zero. The search includes all 10,540 village codes in the section lookup, including the 829 with no matching polygon.
+All 11 CSV tables are indexed in the atlas. Draft omission counts join to roll booths only on the supplied roll-part crosswalk within a constituency. The 367 ASDD list parts without a roll link remain available as separate entries in the booth finder. Blanks remain unpublished or missing; zero is displayed as zero. Search covers the full LGD directory, all village IDs in the roll lookup, and additional IDs present in the boundary sources.
+
+### Village locations
+
+The 5 December 2026 LGD directory lists **18,681** Tamil Nadu village IDs. The map locates **16,393**: 15,745 have primary LGD/BharatMaps boundaries, 463 have supplementary Survey of India boundaries and 185 have survey points. For the **2,288** without a supported location, selecting a search result opens the record on its district map. These records have no village marker.
+
+Supplementary polygons carry an exact village LGD ID. For current directory villages the build also checks the village name and checks that a representative point falls in the current district. Copper dots are Survey of India village points. They are linked through a unique normalized village name within the same LGD district and subdistrict, and checked against the district outline. Point matches are inferred; the in-map record identifies the method. Existing electoral metrics remain at their source geography.
+
+Of the 10,540 village IDs in the electoral lookup, **9,909** now have a polygon or point. Together they represent **146,152** of the 408,736 section rows. The constituency coverage layer below retains the primary-boundary measure for comparability.
 
 ### Maps on GitHub
 
@@ -22,7 +30,7 @@ All 11 CSV tables are indexed in the atlas. Draft omission counts join to roll b
 
 ### How much of the section lookup maps?
 
-Of **408,736** section records, **143,035 (35.0%)** matched a polygon by exact LGD village code. **246,449** had no usable code, and **19,252** carried one of **829** codes absent from the Tamil Nadu boundary extract. The matched records cover **9,711 distinct LGD codes** across the dataset. [Full join report](maps/join-report.json)
+With the primary boundary source alone, of **408,736** section records, **143,035 (35.0%)** matched a polygon by exact LGD village code. **246,449** had no usable code, and **19,252** carried one of **829** codes absent from the Tamil Nadu boundary extract. The matched records cover **9,711 distinct LGD codes** across the dataset. [Full join report](maps/join-report.json)
 
 The source inferred village assignments from roll localities using methods including names, context and fuzzy matching. An exact code join preserves that upstream uncertainty. An urban section may have no village assignment. A polygon shows the area of the linked village, not a polling-station coordinate or booth catchment. A booth can serve several villages. Where multiple polygons share a code they display the same count. Summing polygon counts would double-count booths.
 
@@ -35,6 +43,8 @@ Constituency measures join by assembly constituency number. Draft omissions and 
 - Village boundaries: **LGD/BharatMaps**, distributed by ramSeraph / Indian Open Maps, with credit to DataMeet. The atlas filters state LGD 33 and simplifies polygons for display with a 0.0002-degree tolerance. [Village boundary release and source terms](https://github.com/ramSeraph/indian_admin_boundaries/releases/tag/villages)
 
 District outlines come from the LGD/BharatMaps district release. The atlas joins the 38 outlines to the supplied district roll summaries, accounting for the names Kancheepuram/Kanchipuram, Viluppuram/Villupuram and Thoothukudi/Tuticorin. [District boundary release](https://github.com/ramSeraph/indian_admin_boundaries/releases/tag/districts)
+
+Village directory: [5 December 2026 LGD extract](https://github.com/ramSeraph/opendata/releases/tag/lgd-latest). Supplementary boundaries and village locations: [Survey of India datasets distributed by Indian Open Maps](https://github.com/ramSeraph/indian_admin_boundaries/releases/tag/villages).
 
 ### Rebuild
 
@@ -51,6 +61,15 @@ python3 scripts/local_data.py tamil-nadu.zip
 curl -fL https://github.com/ramSeraph/indian_admin_boundaries/releases/download/districts/LGD_Districts.parquet -o /tmp/LGD_Districts.parquet
 echo '3482b2d53e42a62b80fa36b156995ddee8a33e6c73c8c2b2764084234967571a  /tmp/LGD_Districts.parquet' | sha256sum -c -
 python3 scripts/district_overview.py /tmp/LGD_Districts.parquet
+curl -fL https://github.com/ramSeraph/opendata/releases/download/lgd-latest/villages.05Dec2026.csv.7z -o /tmp/villages.7z
+echo 'f04150fbb36bdb654fc6c53dadaeacf00b0e9dd5f0fdfeb952ed02858feda23c  /tmp/villages.7z' | sha256sum -c -
+7z x -so /tmp/villages.7z > /tmp/directory.csv
+for name in SOI_villages SOI_VILLAGE_POINT; do
+  curl -fL "https://github.com/ramSeraph/indian_admin_boundaries/releases/download/villages/$name.parquet" -o "/tmp/$name.parquet"
+done
+echo '581900545a64f744d6208120e162992a7427071bd54e2b18d7d31c084e095de3  /tmp/SOI_villages.parquet' | sha256sum -c -
+echo '7faf2357ed5ec129b2d162ff8797b0dbf4827f16bd583a383cee9cf824def65a  /tmp/SOI_VILLAGE_POINT.parquet' | sha256sum -c -
+python3 scripts/village_locations.py /tmp/directory.csv /tmp/SOI_villages.parquet /tmp/SOI_VILLAGE_POINT.parquet
 python3 scripts/offline.py
 ```
 
