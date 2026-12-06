@@ -74,9 +74,21 @@ done
 echo '581900545a64f744d6208120e162992a7427071bd54e2b18d7d31c084e095de3  /tmp/SOI_villages.parquet' | sha256sum -c -
 echo '7faf2357ed5ec129b2d162ff8797b0dbf4827f16bd583a383cee9cf824def65a  /tmp/SOI_VILLAGE_POINT.parquet' | sha256sum -c -
 python3 scripts/village_locations.py /tmp/directory.csv /tmp/SOI_villages.parquet /tmp/SOI_VILLAGE_POINT.parquet
+curl -fL https://github.com/ramSeraph/opendata/releases/download/lgd-latest/gp_mapping.05Dec2026.csv.7z -o /tmp/gp_mapping.7z
+echo '78e82474de11dd5f244adec688864c3e27dd2e617d176b6bca06a03b6907fb00  /tmp/gp_mapping.7z' | sha256sum -c -
+7z x -so /tmp/gp_mapping.7z > /tmp/gp_mapping.csv
+python3 scripts/panchayat_booths.py /tmp/gp_mapping.csv tamil-nadu.zip
 python3 scripts/booth_markers.py
 python3 scripts/startup_map.py
 python3 scripts/offline.py
 ```
 
 Open `tamil-nadu-atlas.html`, or serve the repository root with `python3 -m http.server` for the smaller, on-demand `index.html` viewer.
+
+### When a village has no direct booth link
+
+The section lookup includes rows for 72,471 of the 75,032 roll booths. At least one section carries a village LGD ID for 41,289 booths; 37,033 booths link to at least one mapped village. The original ZIP contains 20,459 sections with a panchayat code and a blank village ID. The atlas preserves their printed localities and groups their booths at the panchayat level.
+
+In the linked-booths map, purple polygons have booth evidence at panchayat level only. Grey polygons have unknown village coverage. For a village with unknown booth coverage, open its panchayat to inspect the distinct constituency/part pairs carrying that panchayat code. Village-to-panchayat memberships come from the LGD extract dated 5 December 2026 and the memberships recorded on roll sections. Panchayat-level evidence is excluded from village voter charts. From a district or a village with unknown coverage, **Find a booth by printed locality or ward** searches section text in that district’s assembly constituencies, including urban and unmatched rows. A text search result shows the locality as published.
+
+In Karur district, 515 of the 1,111 roll booths have a coded village section. In Karur Assembly Constituency (AC 135), this is 60 of 283. The source classifies 1,040 of the constituency’s 1,714 sections as urban. A village ID can be absent even where a booth and its street or ward are recorded.

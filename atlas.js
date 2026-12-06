@@ -171,6 +171,7 @@ function overview(state,village,district,features,select) {
     stats(panel,[[compact(d.electors),'Electors'],[fmt(d.booths),'Roll booths'],[fmt(new Set(features.filter(f=>f.properties.booth_count).map(f=>f.properties.lgd)).size),'Linked villages']]);
     const roster=Object.values(directory).filter(r=>r.inDirectory && r.district===district);
     panel.append(tag('p',fmt(roster.filter(r=>r.mapDistrict).length)+' of '+fmt(roster.length)+' LGD directory villages have a mapped location.'));
+    districtLocalities(panel,district);
     const seen=new Set(), entries=[];
     features.forEach((f,i)=>{
       const p=f.properties, value=p.linked_sections;
@@ -215,8 +216,10 @@ async function render(booth) {
   el('placeLabel').textContent=state?'Browse all districts':village?'Browse villages on this map':'Browse constituencies';
   el('legendTitle').textContent=state?'Final-roll electors per district':village?el('metric').selectedOptions[0].text:layer.label;
   const unit=layer?.unit || '', cuts=layer?.cuts || [];
-  legend(state?stateColors:village?[...villageColors,'#d8dadd']:[...index.colors,'#d8dadd'],
-    state?['<5 lakh','5–<10 lakh','10–<15 lakh','15–<25 lakh','25 lakh+']:village?[...scale.labels,'No data']:
+  const coverage=village && !booth && metric==='booth_count';
+  const contextColor='#bba4ce';
+  legend(state?stateColors:village?[...villageColors,...(coverage?[contextColor]:[]),'#d8dadd']:[...index.colors,'#d8dadd'],
+    state?['<5 lakh','5–<10 lakh','10–<15 lakh','15–<25 lakh','25 lakh+']:village?[...scale.labels,...(coverage?['Panchayat booths only','Village coverage unknown']:['No data'])]:
     [...cuts.map((n,i)=>i?cuts[i-1]+'–<'+n+unit:'<'+n+unit),cuts.at(-1)+unit+'+','No data']);
   const svg=el('chart'), paths=[], options=[],labels=[];
   svg.setAttribute('aria-label',state?'Tamil Nadu district map':village?district+' village map':'Tamil Nadu constituency map');
@@ -252,6 +255,9 @@ async function render(booth) {
     const path=document.createElementNS(svg.namespaceURI,point?'circle':'path');
     path.setAttribute('d',d);path.setAttribute('fill-rule','evenodd');
     path.setAttribute('fill',state?stateColors[stateCuts.filter(n=>p.electors>=n).length]:village?(p[metric]==null?'#d8dadd':villageColors[scale.cuts.filter(n=>p[metric]>=n).length]):p.fill);
+    const contextual=coverage && p.booth_count==null &&
+      boothContext.villageGps[p.lgd]?.some(gp=>boothContext.booths[gp]?.length);
+    if (contextual) path.setAttribute('fill',contextColor);
     if (point) {
       const x=g.coordinates[0]*sx,y=-g.coordinates[1];
       minX=Math.min(x,minX);maxX=Math.max(x,maxX);minY=Math.min(y,minY);maxY=Math.max(y,maxY);
@@ -265,6 +271,7 @@ async function render(booth) {
       if (suppressClick || e.pointerType==='touch') return;
       const tip=el('tip'),rect=svg.getBoundingClientRect();
       tip.textContent=name+' · '+(state?fmt(p.electors)+' electors':village?fmt(p[metric])+' '+el('metric').selectedOptions[0].text.toLowerCase():fmt(p[key])+unit);
+      if (coverage && p.booth_count==null) tip.textContent=name+' · '+(contextual?'Booths identified at panchayat level':'Village booth coverage unknown');
       tip.hidden=false;tip.style.left=Math.max(4,Math.min(e.clientX-rect.left+10,rect.width-tip.offsetWidth-5))+'px';
       tip.style.top=Math.max(4,e.clientY-rect.top-37)+'px';
     };
@@ -333,7 +340,7 @@ function error(e) {
   el('noticeText').textContent='Some map details could not load. '+e.message;
   el('loadNotice').hidden=false;
 }
-let directory, catalog, villages, gps, districtRows, searchEntries, detailVersion = 0;
+let boothContext, directory, catalog, villages, gps, districtRows, searchEntries, detailVersion = 0;
 const fmt = n => n == null || n === '' ? '—' : Number(n).toLocaleString('en-IN');
 function tag(name, text) {
   const node = document.createElement(name);
@@ -423,6 +430,50 @@ function countChart(rows) {
   }
   return chart;
 }
+function districtLocalities(parent, district) {
+  const aliases={Kanchipuram:'Kancheepuram',Tuticorin:'Thoothukudi',Villupuram:'Viluppuram'};
+  const seats=boothContext.seats[aliases[district] || district];
+  if (!seats) return;
+  const total=Object.values(seats).reduce((a,b)=>a+b,0);
+  const acs=Object.keys(seats);
+  const coded=acs.reduce((n,ac)=>n+(boothContext.codedBooths[ac] || 0),0);
+  parent.append(tag('p',fmt(coded)+' of '+fmt(total)+' roll booths in the district’s constituencies have a section with a village ID.'));
+  const box=details(parent,'Find a booth by printed locality or ward');
+  const input=tag('input'), results=tag('div');
+  input.type='search'; input.placeholder='Enter a locality or ward (at least 3 characters)';
+  input.setAttribute('aria-label','Search printed localities in '+district);
+  results.setAttribute('aria-live','polite');
+  box.append(input,results);
+  let pending, generation=0;
+  input.oninput=async()=>{
+    const turn=++generation, query=input.value.trim().toLocaleLowerCase();
+    results.replaceChildren();
+    if (query.length<3) return;
+    results.textContent='Searching district sections…';
+    try {
+      if (!pending) pending=Promise.all(acs.map(seatData)).then(data=>data.flatMap(d=>d.booth_to_village || []));
+      const rows=await pending;
+      if (turn!==generation || !box.isConnected) return;
+      const matches=rows.filter(r=>r.locality.toLocaleLowerCase().includes(query));
+      results.replaceChildren(tag('p',fmt(matches.length)+' matching sections'+(matches.length>20?' · showing first 20':'')));
+      for (const r of matches.slice(0,20)) {
+        results.append(action(catalog.seats[r.ac]+' · Booth '+r.part+' · '+r.locality,()=>showBooth(r.ac,r.part)));
+      }
+    } catch(e) {
+      pending=null;
+      if (turn===generation) results.textContent='Unable to load locality records. Edit the search to retry.';
+    }
+  };
+}
+function villagePanchayats(panel, code) {
+  const codes=new Set([...(boothContext.villageGps[code] || []),...(villages[code]?.gps || [])]);
+  for (const gp of codes) {
+    const booths=boothContext.booths[gp] || [];
+    if (!booths.length && !gps[gp]) continue;
+    const name=boothContext.names[gp] || gp;
+    panel.append(action(name+' panchayat · '+fmt(booths.length)+' identified booths',()=>showPanchayat(gp)));
+  }
+}
 function showVillage(code, fallback) {
   const v = villages?.[code];
   const entry=directory[code];
@@ -430,7 +481,14 @@ function showVillage(code, fallback) {
   const panel = record(name, [entry?.local || v?.local, entry?.subdistrict, entry?.district || v?.district, code && 'Village LGD ' + code].filter(Boolean).join(' · '));
   if (entry && !entry.inDirectory) panel.append(tag('p','This code appears in the source data but is absent from the 5 December LGD directory.'));
   if (code) panel.append(tag('p',entry?.method || 'Village location unavailable. Only the district is shown.'));
-  if (!v) { panel.append(tag('p','No electoral sections were linked to this village in the supplied roll lookup.')); return; }
+  if (!v) {
+    panel.append(tag('h3','Village booth coverage unknown'),tag('p',code
+      ? 'No section in the supplied lookup carries village LGD '+code+'. Booths may be recorded under a panchayat, ward or locality.'
+      : 'This boundary has no village LGD code for a direct roll lookup.'));
+    villagePanchayats(panel,code);
+    districtLocalities(panel,entry?.district || el('district').value);
+    return;
+  }
   const links = Object.entries(v.links).flatMap(([ac,parts]) => parts.map(part => ({ac,part})));
   stats(panel,[[fmt(v.voters),'Linked voters'],[fmt(v.sections),'Sections'],[fmt(links.length),'Booths']]);
   panel.append(tag('p',v.voters==null?'Voter subtotal unavailable because section counts are missing.':'Voters counted in matched locality sections.'));
@@ -465,22 +523,32 @@ function showVillage(code, fallback) {
   }).catch(e=>{
     if (chartSlot.isConnected) chartSlot.replaceChildren(action('Retry section counts',()=>showVillage(code,fallback)));
   });
-  for (const gp of v.gps) {
-    if (gps[gp]) {
-      const p = objectRow('electors_by_panchayat',gps[gp]);
-      panel.append(action('Panchayat · ' + p.gram_panchayat_name, () => showPanchayat(gp)));
-    }
-  }
+  villagePanchayats(panel,code);
 }
 function showPanchayat(code) {
   anchorShape=null;positionPopup();
-  const row = objectRow('electors_by_panchayat',gps[code]);
-  const panel = record(row.gram_panchayat_name, row.block + ' · ' + row.district + ' · Panchayat LGD ' + code);
-  table(panel,[row],['booths','electors','additions','deletions','left_off','notices']);
-  sourceTable(panel,'Panchayat counts and rates per 1,000','electors_by_panchayat',[row]);
-  for (const [lgd,v] of Object.entries(villages)) {
-    if (v.gps.includes(code)) panel.append(action(v.name + ' · ' + lgd, () => locateVillage(lgd)));
+  const row=gps[code] && objectRow('electors_by_panchayat',gps[code]);
+  const panel=record(row?.gram_panchayat_name || boothContext.names[code],
+    [row?.block,row?.district,'Panchayat LGD '+code].filter(Boolean).join(' · '));
+  const booths=boothContext.booths[code] || [];
+  panel.append(tag('h3','Booths identified in panchayat sections'),
+    tag('p','These '+fmt(booths.length)+' booths have sections carrying this panchayat code. A panchayat can cover multiple villages.'));
+  if (booths.length) {
+    const picker=tag('select');
+    picker.setAttribute('aria-label','Panchayat booths');
+    picker.append(option('','Choose a booth…'));
+    for (const [ac,part] of booths) picker.append(option(ac+'/'+part,catalog.seats[ac]+' · AC '+ac+' · Booth '+part));
+    picker.onchange=()=>{if(picker.value)showBooth(...picker.value.split('/')).catch(error);};
+    panel.append(picker);
   }
+  if (row) {
+    panel.append(tag('h3','Published panchayat totals'));
+    table(panel,[row],['booths','electors','additions','deletions','left_off','notices']);
+    sourceTable(panel,'Panchayat counts and rates per 1,000','electors_by_panchayat',[row]);
+  }
+  const codes=new Set(Object.keys(boothContext.villageGps).filter(id=>boothContext.villageGps[id].includes(code)));
+  for (const [id,v] of Object.entries(villages)) if (v.gps.includes(code)) codes.add(id);
+  for (const id of codes) if (directory[id]) panel.append(action(directory[id].name+' · '+id,()=>locateVillage(id)));
 }
 function populateParts(ac,data) {
   el('seat').value = ac;
@@ -526,7 +594,11 @@ async function showBooth(ac,id,villageCode) {
       const mapped=[...counts.keys()].filter(code=>directory[code]?.mapDistrict).length;
       panel.append(tag('p',mapped+' of '+counts.size+' linked villages have mapped locations. Coverage is based on the booth’s locality sections.'));
     }
-    if (!counts.size) panel.append(tag('p','No village LGD code was supplied for this booth.'));
+    if (!counts.size) panel.append(tag('p',unmatched
+      ? 'This booth has '+unmatched+' locality sections, all without a village LGD code.'
+      : 'This booth appears on the roll. The supplied section lookup contains no rows for it.'));
+    const gpCodes=new Set((data.booth_to_village || []).filter(r=>r.part===part && !r.lgd_village_code && r.gram_panchayat_code).map(r=>r.gram_panchayat_code));
+    for (const gp of gpCodes) panel.append(action('Panchayat in sections without a village ID · '+(boothContext.names[gp] || gp),()=>showPanchayat(gp)));
     const sections=[...counts].map(([code,value])=>({
       label:directory[code]?.name || villages[code]?.name || code,
       note:'LGD '+code, value, open:()=>locateVillage(code)
@@ -598,8 +670,8 @@ function loadLookup() {
   return lookupReady;
 }
 async function initLookup() {
-  [catalog,villages,gps,districtRows,directory,boothAnchors] = await Promise.all([
-    ...['catalog','villages','panchayats','districts'].map(k=>read('maps/local/'+k+'.json')),read('maps/locations/directory.json'),read('maps/local/booth-anchors.json')
+  [catalog,villages,gps,districtRows,directory,boothAnchors,boothContext] = await Promise.all([
+    ...['catalog','villages','panchayats','districts'].map(k=>read('maps/local/'+k+'.json')),read('maps/locations/directory.json'),read('maps/local/booth-anchors.json'),read('maps/local/panchayat-booths.json')
   ]);
   el('seat').append(option('','Choose a constituency'),...Object.entries(catalog.seats).map(([ac,name])=>option(ac, ac+' · '+name)));
   el('seat').onchange = ()=>chooseSeat(el('seat').value).catch(error);
