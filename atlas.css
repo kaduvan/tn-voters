@@ -525,3 +525,37 @@ body { display: flex; flex-direction: column; height: 100dvh; }
 .locality-list li { display: grid; gap: 3px; border-bottom: 1px solid var(--line); padding: 8px 0; overflow-wrap: anywhere; }
 .locality-list small { color: var(--muted); font-variant-numeric: tabular-nums; }
 #popup input[type="search"] { border: 1px solid var(--line); margin-bottom: 7px; }
+.boundaries,.district-villages { pointer-events: none; }
+.boundaries path,.district-villages { fill: none; stroke-linejoin: round; }
+.boundaries .district-outline { stroke: #803e25; stroke-width: 3.3; }
+.boundaries .assembly-outline { stroke: #193e51; stroke-width: 2; stroke-dasharray: 7 3; }
+path.district-villages { stroke: #566d67; stroke-opacity: .62; stroke-width: .7; }
+.village-feature { stroke: #788c83; stroke-width: .7; }
+.village-feature.selected { stroke: #452c18; stroke-width: 2.5; }
+.survey-point.village-feature { stroke: #854017; stroke-width: 1.5; }
+#boundaryKey { display: flex; gap: 5px 12px; flex-wrap: wrap; margin-top: 4px; font-size: 12px; }
+#boundaryKey span { display: inline-flex; align-items: center; gap: 5px; }
+#boundaryKey span::before { content: ''; width: 16px; }
+.district-key::before { border-top: 3px solid #803e25; }
+.assembly-key::before { border-top: 2px dashed #193e51; }
+.village-key::before { border-top: 1px solid #788c83; }
+@media (max-width: 800px) {
+  .canvas:has(.map-popup:not([hidden])) .mapfoot:has(#boundaryKey:not([hidden])) {
+    display: block; bottom: calc(42% + 12px); max-width: calc(100% - 135px);
+  }
+  .canvas:has(.map-popup:not([hidden])) .mapfoot :is(#legendTitle,#legend,#pointKey) { display: none; }
+  .canvas:has(.map-popup:not([hidden])) #boundaryKey { margin: 0; }
+}
+.local-choices { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+.local-choices > div { min-width: 0; }
+.local-choices h3 { margin: 6px 0 3px; }
+@media (min-width: 801px) {
+  .canvas:has(.map-popup:not([hidden])) #chart.local-map {
+    width: calc(100% - min(365px, 32%) - 38px); overflow: visible;
+  }
+}
+@media (max-width: 800px) {
+  .canvas:has(.map-popup:not([hidden])) #chart.local-map {
+    position: relative; top: 76px; height: calc(58% - 92px); overflow: visible;
+  }
+}

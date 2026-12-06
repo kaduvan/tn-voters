@@ -29,7 +29,7 @@ const stateColors = ['#d9e4c3','#a6c298','#76a785','#417f6b','#215b51'];
 const stateCuts = [500000,1000000,1500000,2500000];
 const rollDistricts = {Kanchipuram:'Kancheepuram',Tuticorin:'Thoothukudi',Villupuram:'Viluppuram'};
 const boothScale = {label:'Roll booths per constituency',cuts:[250,300,350,400],unit:''};
-let selectConstituency, assemblyMap;
+let assemblyMap, overlapIndex, cachedGeography, localView;
 let stateFrame, lookupReady;
 let anchorShape, districtsGeo, mapFrame, camera, zoomTarget, suppressClick = false;
 const sx = Math.cos(11 * Math.PI / 180);
@@ -62,7 +62,7 @@ function navigate(layer,district) {
 }
 function positionPopup() {
   const pop=el('popup');
-  if (innerWidth<=800 || !anchorShape?.isConnected || pop.hidden) {
+  if (innerWidth<=800 || el('layer').value==='local' || !anchorShape?.isConnected || pop.hidden) {
     pop.style.left=''; pop.style.top=''; pop.style.right=''; return;
   }
   const canvas=el('chart').getBoundingClientRect(), bounds=anchorShape.getBoundingClientRect();
@@ -130,9 +130,14 @@ function refreshCoverageMarkers() {
 function setCamera(view) {
   refreshCoverageMarkers();
   camera=view; el('chart').style.touchAction=view[2]<mapFrame[2]?'none':'pan-y'; el('chart').setAttribute('viewBox',view.join(' '));
+  sizeSurveyPoints();
   positionPopup();
   el('zoomOut').disabled = camera[2] >= mapFrame[2];
   el('zoomIn').disabled = camera[2] <= mapFrame[2]/12;
+}
+function sizeSurveyPoints() {
+  const svg=el('chart'),scale=svg.getScreenCTM()?.a;
+  if (scale) for (const p of svg.querySelectorAll('.survey-point')) p.setAttribute('r',5/scale);
 }
 function zoom(factor) {
   if (!camera) return;
@@ -201,26 +206,75 @@ async function districtFeatures(district) {
   const [base,extra]=await Promise.all([read('maps/'+file),read('maps/locations/'+file.replace('.geojson','.json'))]);
   return [...base.features,...extra];
 }
-async function render(booth) {
+function assemblyBoundaries() {
+  if (!assemblyMap) assemblyMap=read('maps/assembly/coverage.geojson').catch(e=>{assemblyMap=null;throw e;});
+  return assemblyMap;
+}
+async function seatGeography(ac,data) {
+  if (cachedGeography?.ac===ac) return cachedGeography;
+  if (!overlapIndex) overlapIndex=read('maps/local/constituency-villages.json').catch(e=>{overlapIndex=null;throw e;});
+  const [map,indexBySeat]=await Promise.all([assemblyBoundaries(),overlapIndex]);
+  const boundary=map.features.find(f=>String(f.properties.ac)===ac);
+  const district=Object.keys(index.districts).find(d=>(rollDistricts[d] || d)===boundary.properties.district);
+  const codes=new Set((data.booth_to_village || []).map(r=>r.lgd_village_code).filter(Boolean));
+  const overlaps=indexBySeat[ac];
+  const areas=new Set([district,...Object.keys(overlaps)]);
+  for (const code of codes) if (directory[code]?.mapDistrict) areas.add(directory[code].mapDistrict);
+  const groups=await Promise.all([...areas].map(async name=>{
+    const positions=new Set(overlaps[name]);
+    return (await districtFeatures(name)).filter((f,i)=>positions.has(i) || codes.has(f.properties.lgd));
+  }));
+  cachedGeography={ac,district,boundary,codes,features:groups.flat(),areas};
+  return cachedGeography;
+}
+function geometryPath(g) {
+  const polys=g.type==='Polygon'?[g.coordinates]:g.coordinates;
+  return polys.flatMap(poly=>poly.map(ring=>ring.map(([lon,lat],i)=>(i?'L':'M')+(lon*sx).toFixed(5)+' '+(-lat).toFixed(5)).join('')+'Z')).join('');
+}
+function boundaryOverlay(svg,areas,assembly) {
+  const group=document.createElementNS(svg.namespaceURI,'g');
+  group.setAttribute('class','boundaries');group.setAttribute('aria-hidden','true');
+  function outline(d,type) {
+    const path=document.createElementNS(svg.namespaceURI,'path');
+    path.setAttribute('d',d);path.setAttribute('class',type+'-outline');
+    group.append(path);return path;
+  }
+  for (const f of districtsGeo.features) if (areas.has(f.properties.district)) outline(f.outline,'district');
+  const seats=assembly.map(f=>outline(geometryPath(f.geometry),'assembly'));
+  svg.append(group);
+  return seats;
+}
+function fitShapes(shapes) {
+  const boxes=shapes.map(s=>s.getBBox());
+  const x=Math.min(...boxes.map(b=>b.x)),y=Math.min(...boxes.map(b=>b.y));
+  const w=Math.max(...boxes.map(b=>b.x+b.width))-x,h=Math.max(...boxes.map(b=>b.y+b.height))-y;
+  const pad=Math.max(w,h,.01)*.07;
+  return [x-pad,y-pad,w+2*pad,h+2*pad];
+}
+async function render() {
   markerDistrict=null; markerGroup=null;
   anchorShape=null;positionPopup();
   const request = ++sequence, key = el('layer').value;
-  const state=key==='state', village=key==='village', district=el('district').value;
+  const local=key==='local'?localView:null, booth=local?.booth;
+  const state=key==='state', village=key==='village' || !!local, district=el('district').value;
   const constituencies=key==='constituencies';
   const layer=constituencies?boothScale:index.layers.find(l=>l.key===key);
-  el('districtControl').hidden=!village && !constituencies;
-  el('villageControl').hidden=!village;
+  el('districtControl').hidden=!!local || (!village && !constituencies);
+  el('villageControl').hidden=!village || !!local;
   const metric=el('metric').value, scale=villageMetrics[metric];
   el('description').textContent=state?'District colours show final-roll electors.':constituencies?'Colours show how many roll booths each constituency contains. Select a constituency to browse its booths and printed localities.':village?scale.text:descriptions[key];
   el('status').textContent='Loading…'; el('tip').hidden=true;
-  let features;
-  if (village) {
-    const districts=booth?.districts || [district];
-    const [groups]=await Promise.all([Promise.all(districts.map(districtFeatures)),loadLookup()]);
-    features=groups.flat();
+  let features, contextSeats=[], districtVillages;
+  if (local) {
+    features=local.features;
+    contextSeats=[local.boundary];
+  } else if (village) {
+    const [places,map]=await Promise.all([districtFeatures(district),assemblyBoundaries(),loadLookup()]);
+    features=places;
+    contextSeats=map.features.filter(f=>f.properties.district===(rollDistricts[district] || district));
   } else if (constituencies) {
-    if (!assemblyMap) assemblyMap=read('maps/assembly/coverage.geojson').catch(e=>{assemblyMap=null;throw e;});
-    const [map]=await Promise.all([assemblyMap,loadLookup()]);
+    const [map,places]=await Promise.all([assemblyBoundaries(),districtFeatures(district),loadLookup()]);
+    districtVillages=places;
     features=map.features.filter(f=>f.properties.district===(rollDistricts[district] || district));
   } else {
     features=(state?districtsGeo:await read('maps/assembly/'+key+'.geojson')).features;
@@ -233,19 +287,31 @@ async function render(booth) {
   el('placeLabel').textContent=state?'Browse all districts':village?'Browse villages on this map':'Browse constituencies';
   el('legendTitle').textContent=state?'Final-roll electors per district':village?el('metric').selectedOptions[0].text:layer.label;
   const unit=layer?.unit || '', cuts=layer?.cuts || [];
-  const coverage=village && !booth && metric==='booth_count';
+  const coverage=village && !local && metric==='booth_count';
   const contextColor='#bba4ce';
   legend(state?stateColors:village?[...villageColors,...(coverage?[contextColor]:[]),'#d8dadd']:[...index.colors,'#d8dadd'],
     state?['<5 lakh','5–<10 lakh','10–<15 lakh','15–<25 lakh','25 lakh+']:village?[...scale.labels,...(coverage?['Panchayat booths only','Village coverage unknown']:['No data'])]:
     [...cuts.map((n,i)=>i?cuts[i-1]+'–<'+n+unit:'<'+n+unit),cuts.at(-1)+unit+'+','No data']);
   const svg=el('chart'), paths=[], options=[],labels=[];
+  svg.classList.toggle('local-map',!!local);
   svg.setAttribute('aria-label',state?'Tamil Nadu district map':village?district+' village map':constituencies?district+' constituency map':'Tamil Nadu constituency map');
+  if (local) {
+    svg.setAttribute('aria-label',catalog.seats[local.ac]+' constituency villages and booths');
+    el('mapTitle').textContent=booth?'Booth '+booth.part:catalog.seats[local.ac];
+    el('trail').replaceChildren(' / ',action(district,()=>navigate('constituencies',district)),' / ',action('AC '+local.ac,()=>chooseSeat(local.ac)));
+    const mappedBooth=booth && features.some(f=>booth.codes.has(f.properties.lgd));
+    el('hint').textContent=booth?(mappedBooth?'Highlighted villages carry this booth’s locality records.':'Explore this booth through its printed roll records.'):'Select a village on the map or choose a booth.';
+    el('legendTitle').textContent=booth?'Booth coverage by village':'Village coverage in this constituency';
+    el('description').textContent='Village outlines and survey points show mapped places. The roll links booths to villages by LGD code. Booth boundaries are unavailable.';
+    legend(booth?['#af4a24','#dce1d6']:['#84b8a7','#dce1d6'],[booth?'Linked to this booth':'Linked to a booth','Other mapped village']);
+  }
+  el('boundaryKey').hidden=!village && !constituencies;
   let minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity,current;
   function select(i,openRecord=true) {
     const p=features[i]?.properties; if (!p) return;
     if (state) {navigate('constituencies',p.district).catch(error);return;}
     current?.classList.remove('selected'); current=paths[i]; current.classList.add('selected');
-    svg.append(current);anchorShape=current;
+    svg.insertBefore(current,svg.querySelector('.boundaries'));anchorShape=current;
     const b=current.getBBox(); zoomTarget=[b.x+b.width/2,b.y+b.height/2];
     if (village) {
       const w=Math.min(mapFrame[2],Math.max(mapFrame[2]/4,b.width*4,b.height*4*mapFrame[2]/mapFrame[3]));
@@ -254,11 +320,13 @@ async function render(booth) {
       marker.setAttribute('class','activeLabel maplabel');marker.setAttribute('font-size',w/36);
       marker.setAttribute('text-anchor','middle');marker.setAttribute('x',zoomTarget[0]);marker.setAttribute('y',zoomTarget[1]);
       marker.style.strokeWidth=w/230;marker.textContent=p.village || 'Unnamed village';svg.append(marker);
-      el('trail').replaceChildren(' / ',action(district,()=>navigate('village',district)),' / '+marker.textContent);
+      el('trail').replaceChildren(' / ',action(district,()=>navigate('constituencies',district)),' / ');
+      if (local) el('trail').append(action(catalog.seats[local.ac],()=>chooseSeat(local.ac)),' / ');
+      el('trail').append(marker.textContent);
       const h=w*mapFrame[3]/mapFrame[2];setCamera([zoomTarget[0]-w/2,zoomTarget[1]-h*(innerWidth<=800?.32:.5),w,h]);
     }
     el('place').value=String(i);
-    if (openRecord) { if (village) showVillage(p.lgd,p.village); else loadLookup().then(()=>chooseSeat(String(p.ac),true)).catch(error); }
+    if (openRecord) { if (village) showVillage(p.lgd,p.village); else loadLookup().then(()=>chooseSeat(String(p.ac))).catch(error); }
     el('detail').textContent='';
   }
   for (const [i,feature] of features.entries()) {
@@ -283,6 +351,11 @@ async function render(booth) {
       path.setAttribute('cx',x);path.setAttribute('cy',y);path.setAttribute('r',.004);
       path.setAttribute('fill','#9b4a21');path.setAttribute('class','survey-point');
     }
+    if (local) {
+      const linked=(booth?.codes || local.codes).has(p.lgd);
+      path.setAttribute('fill',linked?(booth?'#af4a24':'#84b8a7'):'#dce1d6');
+      path.classList.add('village-feature');
+    }
     if (village && p.lgd) path.dataset.lgd=p.lgd;
     const name=state?p.district:village?p.village || 'Unnamed village':p.name;
     path.dataset.name=name;path.onclick=()=>{if(!suppressClick) select(i);};
@@ -291,6 +364,10 @@ async function render(booth) {
       const tip=el('tip'),rect=svg.getBoundingClientRect();
       tip.textContent=name+' · '+(state?fmt(p.electors)+' electors':village?fmt(p[metric])+' '+el('metric').selectedOptions[0].text.toLowerCase():fmt(p[key])+unit);
       if (constituencies) tip.textContent=name+' · '+fmt(boothCount)+' roll booths';
+      if (local) {
+        const n=villages[p.lgd]?.links[local.ac]?.length;
+        tip.textContent=name+' · '+(n?n+' linked '+(n===1?'booth':'booths')+' in AC '+local.ac:'No roll link in AC '+local.ac);
+      }
       if (coverage && p.booth_count==null) tip.textContent=name+' · '+(contextual?'Booths identified at panchayat level':'Village booth coverage unknown');
       tip.hidden=false;tip.style.left=Math.max(4,Math.min(e.clientX-rect.left+10,rect.width-tip.offsetWidth-5))+'px';
       tip.style.top=Math.max(4,e.clientY-rect.top-37)+'px';
@@ -306,8 +383,18 @@ async function render(booth) {
   const pad=Math.max(maxX-minX,maxY-minY)*.05;
   mapFrame=state?[...stateFrame]:[minX-pad,minY-pad,maxX-minX+2*pad,maxY-minY+2*pad];zoomTarget=null;
   svg.replaceChildren(...paths.filter(p=>p.localName==='path'),...paths.filter(p=>p.localName==='circle'),...labels);
+  if (districtVillages) {
+    const lines=document.createElementNS(svg.namespaceURI,'path');
+    lines.setAttribute('class','district-villages');
+    lines.setAttribute('d',districtVillages.filter(f=>f.geometry.type!=='Point').map(f=>geometryPath(f.geometry)).join(''));
+    svg.append(lines);
+  }
+  if (village || constituencies) {
+    const seats=boundaryOverlay(svg,local?.areas || new Set([district]),constituencies?features:contextSeats);
+    if (local) mapFrame=fitShapes([...seats,...paths.filter(p=>booth?.codes.has(p.dataset.lgd))]);
+  }
   if (state) {const sea=document.createElementNS(svg.namespaceURI,'text');sea.textContent='Bay of Bengal';sea.setAttribute('x',79.8*sx);sea.setAttribute('y',-10.4);sea.setAttribute('class','waterlabel');svg.append(sea);}
-  if (village && !booth && el('boothMarkers').checked && el('metric').value==='booth_count') {
+  if (village && !local && el('boothMarkers').checked && el('metric').value==='booth_count') {
     markerDistrict=district;
     markerGroup=document.createElementNS(svg.namespaceURI,'g');
     svg.append(markerGroup);
@@ -315,44 +402,27 @@ async function render(booth) {
     el('legendTitle').textContent='Village coverage · markers count distinct linked booths';
   }
   setCamera([...mapFrame]);
-  if (booth) {
-    el('pointKey').hidden=true;
-    el('mapTitle').textContent='Booth '+booth.part;
-    el('trail').textContent=' / '+catalog.seats[booth.ac]+' / Booth '+booth.part;
-    el('hint').textContent='Highlighted places have roll sections linked to this booth.';
-    el('legendTitle').textContent='Booth coverage by village';
-    legend(['#af4a24','#dce1d6'],['Linked village','Other village']);
-    const linked=paths.filter(path=>booth.counts.has(path.dataset.lgd));
-    for (const path of paths) path.setAttribute('fill',booth.counts.has(path.dataset.lgd)?'#af4a24':'#dce1d6');
-    if (linked.length) {
-      const boxes=linked.map(path=>path.getBBox());
-      const x=Math.min(...boxes.map(b=>b.x)), y=Math.min(...boxes.map(b=>b.y));
-      const w=Math.max(...boxes.map(b=>b.x+b.width))-x, h=Math.max(...boxes.map(b=>b.y+b.height))-y;
-      const margin=Math.max(w,h,.008)*.55;
-      setCamera([x-margin,y-margin,w+2*margin,h+2*margin]);
-    }
-  }
   el('place').replaceChildren(option('',state?'Choose a district…':village?'Choose a village…':'Choose a constituency…'),...options.sort((a,b)=>a.text.localeCompare(b.text)));
   if (village) {
     const group=tag('optgroup');group.label='Village location unavailable';
     for (const [code,row] of Object.entries(directory)) {
-      if (row.district===district && !row.mapDistrict) group.append(option('lgd-'+code,row.name+' · '+code));
+      if (!row.mapDistrict && (local?local.codes.has(code):row.district===district)) group.append(option('lgd-'+code,row.name+' · '+code));
     }
     if (group.children.length) el('place').append(group);
   }
   el('place').onchange=()=>{
     el('tools').open=false;
     const id=el('place').value;
-    if (id.startsWith('lgd-')) locateVillage(id.slice(4)).catch(error);
+    if (id.startsWith('lgd-')) { if (local) openLocalVillage(id.slice(4)); else locateVillage(id.slice(4)).catch(error); }
     else select(id);
   };
-  selectVillageOnMap=code=>{const i=features.findIndex(f=>village && f.properties.lgd===code);if(i>=0)select(i,false);};
-  selectConstituency=ac=>{const i=features.findIndex(f=>String(f.properties.ac)===ac);if(i>=0)select(i,false);};
+  selectVillageOnMap=(code,open=false)=>{const i=features.findIndex(f=>village && f.properties.lgd===code);if(i>=0)select(i,open);return i>=0;};
   el('detail').textContent='';
   el('status').textContent=fmt(features.length)+(state?' districts':village?' mapped features':' constituencies');
-  if (booth) {
-    const panel=el('overview');panel.replaceChildren(tag('h2','Booth '+booth.part),tag('p',catalog.seats[booth.ac]+' · AC '+booth.ac));
-    panel.append(action('Open booth record',()=>showBooth(booth.ac,booth.part)));
+  if (local) {
+    const panel=el('overview');
+    panel.replaceChildren(tag('h2',catalog.seats[local.ac]),action('Browse villages and booths',()=>chooseSeat(local.ac)));
+    if (booth) panel.append(action('Return to booth '+booth.part,()=>showBooth(local.ac,booth.part)));
     panel.hidden=!el('record').hidden;
   } else overview(state,village,district,features,select);
 }
@@ -516,15 +586,32 @@ function showVillage(code, fallback) {
   const v = villages?.[code];
   const entry=directory[code];
   const name = entry?.name || v?.name || fallback || 'Unnamed village';
-  const panel = record(name, [entry?.local || v?.local, entry?.subdistrict, entry?.district || v?.district, code && 'Village LGD ' + code].filter(Boolean).join(' · '));
+  const local=el('layer').value==='local'?localView:null;
+  const panel = record(name, [entry?.local || v?.local, entry?.subdistrict, entry?.district || v?.district, code && 'Village LGD ' + code].filter(Boolean).join(' · '),
+    local && '‹ '+catalog.seats[local.ac]+' villages and booths',local && (()=>chooseSeat(local.ac)));
+  if (local) {
+    const parts=v?.links[local.ac] || [];
+    panel.append(tag('h3','Booths in '+catalog.seats[local.ac]));
+    if (parts.length) {
+      const picker=tag('select');picker.setAttribute('aria-label','Booths linked to this village in this constituency');
+      picker.append(option('','Choose from '+parts.length+' linked '+(parts.length===1?'booth':'booths')+'…'),
+        ...parts.map(part=>option(part,'Booth '+part)));
+      picker.onchange=()=>{if(picker.value)showBooth(local.ac,picker.value,code).catch(error);};
+      panel.append(picker);
+    } else {
+      panel.append(tag('p','No locality record in this constituency links a booth to this village.'),
+        action('Browse all booths in '+catalog.seats[local.ac],()=>chooseSeat(local.ac)));
+    }
+    if (local.booth) panel.append(action('Return to booth '+local.booth.part,()=>showBooth(local.ac,local.booth.part)));
+  }
   if (entry && !entry.inDirectory) panel.append(tag('p','This code appears in the source data but is absent from the 5 December LGD directory.'));
-  if (code) panel.append(tag('p',entry?.method || 'Village location unavailable. Only the district is shown.'));
+  if (code) panel.append(tag('p',entry?.method || 'Village location unavailable.'));
   if (!v) {
     panel.append(tag('h3','Village booth coverage unknown'),tag('p',code
       ? 'No section in the supplied lookup carries village LGD '+code+'. Booths may be recorded under a panchayat, ward or locality.'
       : 'This boundary has no village LGD code for a direct roll lookup.'));
     villagePanchayats(panel,code);
-    districtLocalities(panel,entry?.district || el('district').value);
+    if (!local) districtLocalities(panel,entry?.district || el('district').value);
     return;
   }
   const links = Object.entries(v.links).flatMap(([ac,parts]) => parts.map(part => ({ac,part})));
@@ -597,17 +684,23 @@ function populateParts(ac,data) {
     ...Array.from(parts).sort((a,b)=>Number(a)-Number(b)).map(p=>option(p,'Booth ' + p)),
     ...unlinked.map(r=>option('list-'+r.part,'ASDD list part ' + r.part + ' · no roll link')));
 }
-async function focusSeat(ac,rollDistrict,ticket) {
-  const district=Object.keys(index.districts).find(d=>(rollDistricts[d] || d)===rollDistrict);
-  if (el('layer').value!=='constituencies' || el('district').value!==district || el('chart').getAttribute('aria-label')!==district+' constituency map') {
-    el('district').value=district;
-    el('layer').value='constituencies';
-    await render();
-  }
-  if (ticket===detailVersion) selectConstituency(ac);
+async function focusSeat(ac,data,ticket,booth=null) {
+  const geography=await seatGeography(ac,data);
+  if (ticket!==detailVersion) return;
+  localView={...geography,booth};
+  el('district').value=geography.district;
+  el('layer').value='local';
+  await render();
+}
+function openLocalVillage(code) {
+  if (selectVillageOnMap(code,true)) return;
+  el('chart').querySelector('.selected')?.classList.remove('selected');
+  el('chart').querySelector('.activeLabel')?.remove();
+  anchorShape=null;zoomTarget=null;setCamera([...mapFrame]);
+  showVillage(code);
 }
 
-function boothGeography(panel,ac,part,rows) {
+function boothGeography(panel,rows) {
   const counts=new Map(), gpCodes=new Set();
   let unmatched=0;
   for (const row of rows) {
@@ -620,16 +713,10 @@ function boothGeography(panel,ac,part,rows) {
   }
   if (!counts.size && !gpCodes.size) return;
   const links=details(panel,'Village and panchayat links');
-  const districts=[...new Set([...counts.keys()].map(code=>directory[code]?.mapDistrict).filter(Boolean))];
-  if (districts.length) links.append(action('Show linked villages on the map',async()=>{
-    el('district').value=districts[0];
-    el('layer').value='village';
-    await render({ac,part,counts,districts});
-  }));
   if (counts.size) {
     const sections=[...counts].map(([code,value])=>({
       label:directory[code]?.name || villages[code]?.name || code,
-      note:'Village LGD '+code,value,open:()=>locateVillage(code)
+      note:'Village LGD '+code,value,open:()=>openLocalVillage(code)
     }));
     if (unmatched) sections.push({label:'No village ID',value:unmatched});
     links.append(tag('h3','Locality records by village'),countChart(sections.sort((a,b)=>b.value-a.value)));
@@ -641,16 +728,27 @@ async function showBooth(ac,id,villageCode) {
   const data=await seatData(ac);
   if (ticket!==detailVersion) return;
   const rollDistrict=data.electors_by_constituency[0].district;
-  await focusSeat(ac,rollDistrict,ticket);
+  const listOnly=id.startsWith('list-'),part=listOnly?id.slice(5):id;
+  const rows=listOnly?[]:(data.booth_to_village || []).filter(r=>r.part===part);
+  const codes=new Set(rows.map(r=>r.lgd_village_code).filter(Boolean));
+  await focusSeat(ac,data,ticket,listOnly?null:{part,codes});
   if (ticket!==detailVersion) return;
   populateParts(ac,data);
   el('part').value=id;
-  const listOnly=id.startsWith('list-'),part=listOnly?id.slice(5):id;
   const panel=record((listOnly?'ASDD list part ':'Booth ')+part,catalog.seats[ac]+' · AC '+ac+' · '+rollDistrict+' district',
     '‹ '+catalog.seats[ac]+' booths',()=>chooseSeat(ac));
   if (listOnly) panel.append(tag('p','The source supplies no roll-booth crosswalk for this list part.'));
   else {
-    const rows=(data.booth_to_village || []).filter(r=>r.part===part);
+    if (codes.size) {
+      const picker=tag('select');picker.setAttribute('aria-label','Villages linked to this booth');
+      picker.append(option('','Explore '+codes.size+' linked '+(codes.size===1?'village':'villages')+'…'));
+      for (const code of codes) picker.append(option(code,(directory[code]?.name || code)+' · '+code));
+      picker.onchange=()=>{if(picker.value)openLocalVillage(picker.value);};
+      panel.append(picker);
+      const mapped=[...codes].filter(code=>directory[code]?.mapDistrict).length;
+      panel.append(tag('p',mapped+' of '+codes.size+' linked villages have a mapped location. The source has no booth boundary.'));
+    } else panel.append(tag('p','Village coverage is unknown for this booth. Its constituency outline is shown.'));
+
     const roll=data.electors_by_booth.find(r=>r.part===part);
     if (roll) panel.append(tag('p',fmt(roll.electors)+' final electors on the booth roll'));
     panel.append(tag('h3','Printed localities and wards'));
@@ -668,7 +766,7 @@ async function showBooth(ac,id,villageCode) {
     }
     if (rows.length) panel.append(list);
     sourceTable(panel,'All locality fields and LGD matches','booth_to_village',rows);
-    boothGeography(panel,ac,part,rows);
+    boothGeography(panel,rows);
     if (roll) {
       panel.append(tag('h3','Final-roll changes · voters'),countChart(['additions','deletions'].map(field=>({
         label:label(field),value:roll[field]===''?null:Number(roll[field])
@@ -680,26 +778,65 @@ async function showBooth(ac,id,villageCode) {
   panel.append(tag('h3','Left off the draft roll'));
   table(panel,asdd,['part','left_off','absent','shifted','dead','duplicate']);
   sourceTable(panel,'Full draft omission records','left_off_by_booth',asdd);
-  if (villageCode) panel.append(action('Back to '+villages[villageCode].name,()=>locateVillage(villageCode)));
+  if (villageCode) panel.append(action('Back to '+villages[villageCode].name,()=>openLocalVillage(villageCode)));
   positionPopup();
 }
-async function chooseSeat(ac,fromMap=false) {
+function seatVillagePicker(panel,local) {
+  const picker=tag('select');picker.setAttribute('aria-label','Choose a village');
+  picker.append(option('','Choose a village…'));
+  const represented=new Set();
+  const mapped=tag('optgroup');mapped.label='On the boundary map · no roll link in this constituency';
+  const linked=tag('optgroup');linked.label='Linked by a booth in this constituency';
+  for (const code of local.codes) {
+    const name=directory[code]?.name || villages[code]?.name || code;
+    linked.append(option('lgd-'+code,name+' · '+code+(directory[code]?.mapDistrict?'':' · location unavailable')));
+  }
+  local.features.forEach((f,i)=>{
+    const p=f.properties,code=p.lgd;
+    if (code && (local.codes.has(code) || represented.has(code))) return;
+    represented.add(code);
+    mapped.append(option(String(i),(p.village || 'Unnamed village')+(code?' · '+code:'')));
+  });
+  for (const group of [linked,mapped]) {
+    if (group.children.length) {
+      group.replaceChildren(...Array.from(group.children).sort((a,b)=>a.text.localeCompare(b.text)));
+      picker.append(group);
+    }
+  }
+  panel.append(tag('h3','Villages'));
+  if (!linked.children.length && !mapped.children.length) {
+    panel.append(tag('p','No village geometry or roll-linked village is available here.'));
+    return;
+  }
+  picker.onchange=()=>{
+    if (picker.value.startsWith('lgd-')) openLocalVillage(picker.value.slice(4));
+    else if (picker.value!=='') {
+      el('place').value=picker.value;
+      el('place').dispatchEvent(new Event('change'));
+    }
+  };
+  panel.append(picker);
+}
+async function chooseSeat(ac) {
   if (!ac) { clearRecord(); el('part').replaceChildren(); return; }
   const ticket=++detailVersion;
   const data=await seatData(ac);
   if (ticket!==detailVersion) return;
   const roll=data.electors_by_constituency[0];
-  if (!fromMap) await focusSeat(ac,roll.district,ticket);
+  await focusSeat(ac,data,ticket);
   if (ticket!==detailVersion) return;
   populateParts(ac,data);
-  const panel=record(catalog.seats[ac],roll.district+' district · AC '+ac);
+  const panel=record(catalog.seats[ac],roll.district+' district · AC '+ac,'‹ '+localView.district+' constituencies',()=>navigate('constituencies',localView.district));
   const rows=data.booth_to_village || [];
   const named=new Set(rows.filter(r=>r.locality).map(r=>r.part));
-  stats(panel,[[fmt(roll.booths),'Roll booths'],[fmt(named.size),'With printed locality'],[compact(Number(roll.electors)),'Final electors']]);
-  panel.append(tag('h3','Browse booths'));
+  const choices=tag('div'),villageChoice=tag('div'),boothChoice=tag('div');
+  choices.className='local-choices';choices.append(villageChoice,boothChoice);panel.append(choices);
+  seatVillagePicker(villageChoice,localView);
+  boothChoice.append(tag('h3','Booths'));
   const picker=el('part').cloneNode(true); picker.removeAttribute('id'); picker.setAttribute('aria-label','Choose a booth');
   picker.onchange=()=>picker.value && showBooth(ac,picker.value).catch(error);
-  panel.append(picker);
+  boothChoice.append(picker);
+  stats(panel,[[fmt(roll.booths),'Roll booths'],[fmt(named.size),'With printed locality'],[compact(Number(roll.electors)),'Final electors']]);
   if (named.size) {
     panel.append(tag('h3','Find a locality or ward'));
     localitySearch(panel,catalog.seats[ac],()=>rows);
@@ -752,7 +889,7 @@ async function initLookup() {
     const q = input.value.trim().toLocaleLowerCase();
     if (!q) return;
     const matches = searchEntries.filter(e => [e.code,e.name,e.local,e.alias].some(v=>v?.toLocaleLowerCase().includes(q)))
-      .sort((a,b)=>Number(b.code===q)-Number(a.code===q) || Number(b.name.toLowerCase()===q)-Number(a.name.toLowerCase()===q) || a.name.localeCompare(b.name));
+      .sort((a,b)=>Number(b.code===q)-Number(a.code===q) || Number(b.alias?.toLowerCase()===q)-Number(a.alias?.toLowerCase()===q) || Number(b.name.toLowerCase()===q)-Number(a.name.toLowerCase()===q) || a.name.localeCompare(b.name));
     if (!matches.length) results.textContent = 'No matching place. Use Find a booth to browse by constituency and part number.';
     for (const e of matches.slice(0,12)) {
       const title=[e.name,e.type+(e.code?' '+e.code:''),e.district].filter(Boolean).join(' · ');
@@ -777,9 +914,13 @@ try {
     el('loadNotice').hidden=true;
     try { await loadLookup(); await render(); } catch(e) { error(e); }
   };
-  if (window.ResizeObserver) new ResizeObserver(positionPopup).observe(el('popup'));
+  if (window.ResizeObserver) {
+    new ResizeObserver(positionPopup).observe(el('popup'));
+    new ResizeObserver(sizeSurveyPoints).observe(el('chart'));
+  }
   window.addEventListener('resize',positionPopup);
   window.addEventListener('resize',refreshCoverageMarkers);
+  window.addEventListener('resize',sizeSurveyPoints);
   const closePopup=()=>{el('popup').hidden=true; ++detailVersion;};
   el('closePop').onclick=closePopup;
   el('info').onclick=()=>{clearRecord();el('popup').hidden=false;el('tools').open=false;};
@@ -791,6 +932,7 @@ try {
   };
   bindCamera(); el('home').onclick=()=>navigate('state').catch(error);
   el('layer').append(option('state','Districts'),option('constituencies','Constituencies and booths'),option('village','Villages'), ...index.layers.map(l => option(l.key,l.label)));
+  const localOption=option('local','Constituency villages and booths');localOption.hidden=true;el('layer').append(localOption);
   el('district').append(...Object.keys(index.districts).sort().map(d => option(d,d)));
   el('layer').onchange = el('district').onchange = el('boothMarkers').onchange = el('metric').onchange = () => navigate(el('layer').value).catch(error);
   await render();

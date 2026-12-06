@@ -2,7 +2,9 @@
 
 Find a village, panchayat, booth or roll locality in the 2026 Tamil Nadu electoral roll revision.
 
-**[Open the full-page electoral atlas](https://kaduvan.github.io/tn-voters/)**. Choose a district on the Tamil Nadu map, select an assembly constituency, then open a booth by number or search its printed locality and ward names. The district map colours constituencies by their number of roll booths. All 75,032 roll booths across 234 constituencies are available through this route. The map shows the selected constituency when you open a booth.
+**[Open the full-page electoral atlas](https://kaduvan.github.io/tn-voters/)**. Choose a district, then a constituency to zoom to its villages and booths. Pick a village on the map to see its linked booths in that constituency, or choose a booth to highlight its linked villages. All 75,032 roll booths remain available, including those with only a printed locality or ward.
+
+Solid brown lines trace districts, dashed blue lines trace assembly constituencies and thin lines trace mapped villages. A village appears in the constituency explorer if its polygon overlaps the assembly polygon, its survey point falls inside or on the boundary, or its LGD ID appears in that constituency’s roll. The picker distinguishes roll links from geographic overlaps. Outlines from different sources can cross, and a village can appear in more than one constituency. The source supplies no booth catchment polygons or polling-station coordinates. Booth shading shows the full linked villages and can cover more territory than the booth serves.
 
 - **Booth:** read the published locality entries first, including entries without a village ID. Each row keeps its section number, printed wording and voter count when supplied. A repeated section number can carry different localities and overlapping counts. The booth's final electorate comes from the booth roll. Expand the full records for LGD fields, notices or draft omissions.
 - **Village:** choose **Explore villages** in a district or search by village name or LGD code. Select a village for its linked booths, locality sections and voters in those sections. Use the colour selector to map any of these three measures.
@@ -13,7 +15,7 @@ All 581,834 rows from the 11 supplied CSV tables are indexed in the atlas. Of th
 
 ### Find a booth and its villages
 
-The village popup ranks booths by published voters in its linked sections. A missing section count leaves its booth subtotal unavailable. Select a bar to compare village section counts (including unmatched sections) and final-roll changes for that booth. For numbered coverage markers, enable **Map options → Show booth coverage markers** in a district, then tap a marker to choose among its linked booths. Numbers count distinct constituency/part pairs across the grouped villages. Markers are placed at representative village locations. To go directly to a known booth, choose **Find a booth**, select the assembly constituency, then select its roll booth number. Open **Village and panchayat links → Show linked villages on the map** in the booth record to highlight villages with a mapped location. The record also lists the linked LGD IDs and the number of source rows. Gummidipoondi (AC 1), Booth 22 links to Egumadurai, Sanaputhur and Annappa Naickankuppam. The coverage overlay represents village locations. The supplied tables contain no polling-station coordinates.
+The village popup ranks booths by published voters in its linked sections. A missing section count leaves its booth subtotal unavailable. Select a bar to compare village section counts (including unmatched sections) and final-roll changes for that booth. For numbered coverage markers, enable **Map options → Show booth coverage markers** in a district, then tap a marker to choose among its linked booths. Numbers count distinct constituency/part pairs across the grouped villages. Markers are placed at representative village locations. To go directly to a known booth, choose **Find a booth**, select the assembly constituency, then select its roll booth number. Opening a booth automatically highlights its linked villages wherever a mapped location exists. The village picker in the booth record also includes linked LGD codes with no mapped location. The record also lists the linked LGD IDs and the number of source rows. Gummidipoondi (AC 1), Booth 22 links to Egumadurai, Sanaputhur and Annappa Naickankuppam. The coverage overlay represents village locations. The supplied tables contain no polling-station coordinates.
 
 ### Village locations
 
@@ -79,6 +81,7 @@ echo '78e82474de11dd5f244adec688864c3e27dd2e617d176b6bca06a03b6907fb00  /tmp/gp_
 7z x -so /tmp/gp_mapping.7z > /tmp/gp_mapping.csv
 python3 scripts/panchayat_booths.py /tmp/gp_mapping.csv tamil-nadu.zip
 python3 scripts/booth_markers.py
+python3 scripts/constituency_villages.py
 python3 scripts/startup_map.py
 python3 scripts/offline.py
 ```
