@@ -515,3 +515,9 @@ body { display: flex; flex-direction: column; height: 100dvh; }
 .coverage-mark circle { fill: #224f47; stroke: #fff3cd; stroke-width: 1.5; }
 .coverage-mark:hover circle { fill: #9b451e; }
 .coverage-mark text { font: bold 10px system-ui, sans-serif; fill: white; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+.count-chart { display: grid; gap: 6px; margin: 8px 0 14px; }
+.count-chart .count-row { display: grid; grid-template-columns: 1fr auto; gap: 3px 12px; width: 100%; margin: 0; padding: 8px; text-align: left; font-size: 14px; }
+.count-track, .count-row small { grid-column: 1 / -1; }
+.count-track { height: 6px; overflow: hidden; border-radius: 3px; background: #dde7dd; }
+.count-track i { display: block; height: 100%; background: var(--teal); }
+.count-row small { color: var(--muted); }

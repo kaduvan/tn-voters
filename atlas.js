@@ -402,6 +402,27 @@ function seatData(ac) {
   }
   return seatPromise;
 }
+function countChart(rows) {
+  const chart=tag('div');
+  chart.className='count-chart';
+  const maximum=Math.max(1,...rows.map(r=>r.value ?? 0));
+  for (const row of rows) {
+    const item=row.open ? action('',row.open) : tag('div');
+    item.className='count-row';
+    item.append(tag('span',row.label),tag('strong',row.value===null?'Unavailable':fmt(row.value)));
+    if (row.value!==null) {
+      const track=tag('span'), bar=tag('i');
+      track.className='count-track';
+      track.setAttribute('aria-hidden','true');
+      bar.style.width=(100*row.value/maximum)+'%';
+      track.append(bar);
+      item.append(track);
+    }
+    if (row.note) item.append(tag('small',row.note));
+    chart.append(item);
+  }
+  return chart;
+}
 function showVillage(code, fallback) {
   const v = villages?.[code];
   const entry=directory[code];
@@ -414,45 +435,36 @@ function showVillage(code, fallback) {
   stats(panel,[[fmt(v.voters),'Linked voters'],[fmt(v.sections),'Sections'],[fmt(links.length),'Booths']]);
   panel.append(tag('p',v.voters==null?'Voter subtotal unavailable because section counts are missing.':'Voters counted in matched locality sections.'));
 
-  const sectionList = details(panel, 'Localities in this village · ' + fmt(v.sections) + ' sections');
-  sectionList.addEventListener('toggle', async () => {
-    if (!sectionList.open || sectionList.dataset.loaded) return;
-    sectionList.dataset.loaded = 'true';
-    try {
-      const groups = await Promise.all(Object.keys(v.links).map(seatData));
-      const rows = groups.flatMap(d => (d.booth_to_village || []).filter(r => r.lgd_village_code === code));
-      table(sectionList,rows.map(r=>({...r,roll_booth:r.part})),['ac','roll_booth','section_no','locality','voters','match_method','match_score']);
-    } catch (e) {
-      delete sectionList.dataset.loaded;
-      sectionList.append(tag('p', e.message));
-    }
-  });
-  const boothList=tag('div');
-  panel.append(tag('h3','Which booths serve this village?'),boothList);
-  function drawBooths(counts) {
-    const sorted=links.map(link=>({...link,count:counts?.get(link.ac+'/'+link.part)}))
-      .sort((a,b)=>(b.count || 0)-(a.count || 0));
-    boothList.replaceChildren();
-    for (const {ac,part,count} of sorted) {
-      const btn=action('',()=>showBooth(ac,part,code));btn.className='rank';
-      const text=tag('span',catalog.seats[ac]+' · Booth '+part);text.className='grow';btn.append(text);
-      if (count) {
-        const bar=tag('span');bar.className='bar';bar.style.width=44*count/sorted[0].count+'px';
-        btn.append(bar,tag('b',count+(count===1?' section':' sections')));
-      }
-      btn.append(tag('span','›'));boothList.append(btn);
-    }
-  }
-  drawBooths();
+  panel.append(tag('h3','Village voters by booth'));
+  const chartSlot=tag('div','Loading section counts…');
+  panel.append(chartSlot);
+  const sectionList=details(panel,'Localities in this village · '+fmt(v.sections)+' sections');
   Promise.all(Object.keys(v.links).map(seatData)).then(groups=>{
-    if (!boothList.isConnected) return;
-    const counts=new Map();
-    for (const data of groups) for (const r of data.booth_to_village || []) {
-      if (r.lgd_village_code!==code) continue;
-      const id=r.ac+'/'+r.part; counts.set(id,(counts.get(id)||0)+1);
+    if (!chartSlot.isConnected) return;
+    const rows=groups.flatMap(group=>(group.booth_to_village || []).filter(r=>r.lgd_village_code===code));
+    const byBooth=new Map();
+    for (const row of rows) {
+      const key=row.ac+'/'+row.part;
+      const count=byBooth.get(key) || {sections:0,voters:0,missing:false};
+      count.sections++;
+      if (row.voters==='') count.missing=true;
+      else count.voters+=Number(row.voters);
+      byBooth.set(key,count);
     }
-    drawBooths(counts);
-  }).catch(error);
+    const chartRows=links.map(({ac,part})=>{
+      const count=byBooth.get(ac+'/'+part);
+      return {
+        label:catalog.seats[ac]+' · Booth '+part,
+        value:!count || count.missing ? null : count.voters,
+        note:count ? count.sections+(count.sections===1?' linked section':' linked sections') : '',
+        open:()=>showBooth(ac,part,code)
+      };
+    }).sort((a,b)=>(b.value ?? -1)-(a.value ?? -1));
+    chartSlot.replaceChildren(countChart(chartRows));
+    table(sectionList,rows.map(r=>({...r,roll_booth:r.part})),['ac','roll_booth','section_no','locality','voters','match_method','match_score']);
+  }).catch(e=>{
+    if (chartSlot.isConnected) chartSlot.replaceChildren(action('Retry section counts',()=>showVillage(code,fallback)));
+  });
   for (const gp of v.gps) {
     if (gps[gp]) {
       const p = objectRow('electors_by_panchayat',gps[gp]);
@@ -490,8 +502,11 @@ async function showBooth(ac,id,villageCode) {
   const recordVersion=detailVersion;
   if (!listOnly) {
     const counts=new Map();
+    let unmatched=0;
     for (const row of data.booth_to_village || []) {
-      if (row.part===part && row.lgd_village_code) {
+      if (row.part!==part) continue;
+      if (!row.lgd_village_code) unmatched++;
+      else {
         const code=row.lgd_village_code;
         counts.set(code,(counts.get(code) || 0)+1);
       }
@@ -512,17 +527,28 @@ async function showBooth(ac,id,villageCode) {
       panel.append(tag('p',mapped+' of '+counts.size+' linked villages have mapped locations. Coverage is based on the booth’s locality sections.'));
     }
     if (!counts.size) panel.append(tag('p','No village LGD code was supplied for this booth.'));
-    for (const [code,count] of counts) {
-      const name=directory[code]?.name || villages[code]?.name || code;
-      panel.append(action(name+' · LGD '+code+' · '+count+(count===1?' section':' sections'),()=>locateVillage(code)));
+    const sections=[...counts].map(([code,value])=>({
+      label:directory[code]?.name || villages[code]?.name || code,
+      note:'LGD '+code, value, open:()=>locateVillage(code)
+    }));
+    if (unmatched) sections.push({label:'No village match',value:unmatched});
+    if (sections.length) {
+      panel.append(tag('h3','Locality sections by village'),countChart(sections.sort((a,b)=>b.value-a.value)));
     }
+
   }
   if (villageCode) panel.append(action('Back to ' + villages[villageCode].name, () => locateVillage(villageCode)));
   if (listOnly) panel.append(tag('p','The source supplies no roll-booth crosswalk for this list part.'));
   else {
     const rolls = (data.electors_by_booth || []).filter(r=>r.part === part);
     panel.append(tag('h3','Whole-booth roll figures'));
-    table(panel,rolls,['electors','additions','deletions','notices']);
+    for (const roll of rolls) {
+      panel.append(tag('p',fmt(roll.electors)+' final electors · '+fmt(roll.notices)+' notices'));
+      panel.append(tag('h3','Final-roll changes · voters'),countChart(['additions','deletions'].map(field=>({
+        label:label(field),value:roll[field]===''?null:Number(roll[field])
+      }))));
+    }
+    if (!rolls.length) panel.append(tag('p','No published roll figures.'));
   }
   const asdd = (data.left_off_by_booth || []).filter(r=>listOnly ? !r.roll_part && r.part === part : r.roll_part === part);
   panel.append(tag('h3','Left off the draft roll'));
