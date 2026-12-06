@@ -1,8 +1,15 @@
 # Tamil Nadu electoral roll atlas
 
-Explore the 2026 Special Intensive Revision at two scales: assembly constituencies across Tamil Nadu and village polygons within each district.
+Find a village, panchayat, booth or roll locality in the 2026 Tamil Nadu electoral roll revision.
 
-**[Download the interactive atlas](https://raw.githubusercontent.com/kaduvan/tn-voters/main/tamil-nadu-atlas.html)** and open the saved HTML in a modern browser. It works offline. Choose a map, click a shape or select a place to inspect its value. For the village map, choose a district first.
+**[Download the interactive atlas](https://raw.githubusercontent.com/kaduvan/tn-voters/main/tamil-nadu-atlas.html)** and open the saved HTML in a modern browser. It works offline. Search by village or panchayat name or LGD code. For example, enter **628548** for Egumadurai, open **Localities in this village** to see the section counts, or choose **Gummidipoondi · Booth 1** to see its roll figures. You can also pick a village on the district map.
+
+- **Village:** linked booths, locality sections and voters in those sections. A voter subtotal is displayed only when every linked section has a published count. Use the colour selector to map any of these three measures.
+- **Booth:** final electors, additions, deletions, notices, draft omissions by reason and all supplied locality records. Whole-booth totals can cover several villages. Use **Find a booth by number** for urban areas and other places without a village link.
+- **Panchayat:** the supplied panchayat totals and per-1,000 rates. Select a linked village for its sections and booths.
+- **Constituency and district:** open the constituency from the booth finder for roll totals, age/sex/reason tables, deletion codes, last election results, flagged booths and numbering checks.
+
+All 11 CSV tables are indexed in the atlas. Draft omission counts join to roll booths only on the supplied roll-part crosswalk within a constituency. The 367 ASDD list parts without a roll link remain available as separate entries in the booth finder. Blanks remain unpublished or missing; zero is displayed as zero. The search includes all 10,540 village codes in the section lookup, including the 829 with no matching polygon.
 
 ### Maps on GitHub
 
@@ -38,6 +45,7 @@ python3 scripts/boundaries.py /tmp/LGD_Villages.parquet boundaries
 unzip -p tamil-nadu.zip tamil-nadu/booth_to_village.csv > /tmp/booth_to_village.csv
 python3 scripts/map_booths.py /tmp/booth_to_village.csv --lgd lgd_village_code --booth ac --booth part
 python3 scripts/constituencies.py tamil-nadu.zip
+python3 scripts/local_data.py tamil-nadu.zip
 python3 scripts/offline.py
 ```
 

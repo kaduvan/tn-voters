@@ -6,10 +6,14 @@
 <link rel="stylesheet" href="atlas.css">
 <script type="module" src="atlas.js"></script>
 </head>
-<body><header><h1>Tamil Nadu electoral roll atlas</h1><span>2026 revision</span></header>
+<body><header><h1>Tamil Nadu voter map</h1><span>2026 revision</span></header>
+<div class="lookup"><div class="searchbox"><label for="query">Find a village or panchayat</label>
+<input id="query" type="search" placeholder="Type a name in English or Tamil, or an LGD code" autocomplete="off"><div id="results"></div></div>
+<details id="direct"><summary>Find a booth by number</summary><label for="seat">Assembly constituency</label><select id="seat"></select><label for="part">Roll booth or unlinked list part</label><select id="part"></select></details></div>
+<article id="record" hidden aria-live="polite"></article>
 <main><aside>
 <label for="layer">Map</label><select id="layer"></select>
-<div id="districtControl" hidden><label for="district">District</label><select id="district"></select></div>
+<div id="districtControl" hidden><label for="district">District</label><select id="district"></select><label for="metric">Colour villages by</label><select id="metric"><option value="booth_count">Linked booths</option><option value="linked_sections">Locality sections</option><option value="linked_section_voters">Voters in linked sections</option></select></div>
 <p id="description"></p>
 <h2>Legend</h2><div id="legend"></div>
 <label for="place" id="placeLabel">Inspect a constituency</label><select id="place"></select>
