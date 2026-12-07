@@ -2,12 +2,18 @@
 
 Find a village, panchayat, booth or roll locality in the 2026 Tamil Nadu electoral roll revision.
 
-**[Open the full-page electoral atlas](https://kaduvan.github.io/tn-voters/)**. Choose a district, then a constituency to zoom to its villages and booths. Pick a village on the map to see its linked booths in that constituency, or choose a booth to highlight its linked villages. All 75,032 roll booths remain available, including those with only a printed locality or ward.
+**[Open the full-page electoral atlas](https://kaduvan.github.io/tn-voters/)**. Choose a district to open its village map. Select a subdistrict (taluk) to narrow the map and village directory. Open a village by its LGD code or polygon, then choose a booth to see just the locality records carrying that village code. **Open whole booth** shows all its places and roll figures. **Browse every booth by constituency** also includes booths without a village match.
+
+The statewide colours show the share of current LGD directory villages with a booth link in each district. The district and subdistrict figures count village LGD IDs and distinct constituency/part pairs. A shared booth counts once within each selected area, including the statewide total. Geography follows the current LGD district and subdistrict even when an older boundary file stores the polygon under a different district. The village picker includes directory entries that have no geometry.
+
+Whole-booth roll subtotals use only booths where every supplied locality row carries one and the same village code. This yields 7,059 booths across 4,482 villages. Elector counts are published for 7,054 of those booths, totalling 4,901,689. The popup shows the number of booths reporting each figure. The elector map colours a village only when all its qualifying booths report an elector count.
+
+All 162,287 roll locality records with a village code join to a current LGD village ID. Of the 75,032 roll booths, 33,656 link to one village, 7,633 link to several and 33,743 have no village ID in their sections. In Karur, 113 of 204 current villages have a direct roll link. Those villages lead to 515 distinct booths. The district's constituency roll also contains 596 booths without a village code, available from the district popup.
 
 Solid brown lines trace districts, dashed blue lines trace assembly constituencies and thin lines trace mapped villages. A village appears in the constituency explorer if its polygon overlaps the assembly polygon, its survey point falls inside or on the boundary, or its LGD ID appears in that constituency’s roll. The picker distinguishes roll links from geographic overlaps. Outlines from different sources can cross, and a village can appear in more than one constituency. The source supplies no booth catchment polygons or polling-station coordinates. Booth shading shows the full linked villages and can cover more territory than the booth serves.
 
 - **Booth:** read the published locality entries first, including entries without a village ID. Each row keeps its section number, printed wording and voter count when supplied. A repeated section number can carry different localities and overlapping counts. The booth's final electorate comes from the booth roll. Expand the full records for LGD fields, notices or draft omissions.
-- **Village:** choose **Explore villages** in a district or search by village name or LGD code. Select a village for its linked booths, locality sections and voters in those sections. Use the colour selector to map any of these three measures.
+- **Village:** choose **Explore villages** in a district or search by village name or LGD code. Select a village for its linked booths, locality sections and voters in those sections. Use the colour selector to map linked booths, final electors in single-village booths, locality records or the sum of printed voter counts.
 - **Panchayat:** the supplied panchayat totals and per-1,000 rates. Select a linked village for its sections and booths.
 - **Constituency and district:** open the constituency from the booth finder for roll totals, age/sex/reason tables, deletion codes, last election results, flagged booths and numbering checks.
 
@@ -15,7 +21,7 @@ All 581,834 rows from the 11 supplied CSV tables are indexed in the atlas. Of th
 
 ### Find a booth and its villages
 
-The village popup ranks booths by published voters in its linked sections. A missing section count leaves its booth subtotal unavailable. Select a bar to compare village section counts (including unmatched sections) and final-roll changes for that booth. For numbered coverage markers, enable **Map options → Show booth coverage markers** in a district, then tap a marker to choose among its linked booths. Numbers count distinct constituency/part pairs across the grouped villages. Markers are placed at representative village locations. To go directly to a known booth, choose **Find a booth**, select the assembly constituency, then select its roll booth number. Opening a booth automatically highlights its linked villages wherever a mapped location exists. The village picker in the booth record also includes linked LGD codes with no mapped location. The record also lists the linked LGD IDs and the number of source rows. Gummidipoondi (AC 1), Booth 22 links to Egumadurai, Sanaputhur and Annappa Naickankuppam. The coverage overlay represents village locations. The supplied tables contain no polling-station coordinates.
+The village popup ranks booths by the number of locality records linked to that village. Raw section voter counts remain available in the locality records. The optional voter-count map sums printed row counts only where all linked rows have a count. Repeated section numbers can count the same people more than once. Select a bar to open the booth’s locality records for the village. Open the whole booth for its remaining sections and final-roll changes. For numbered coverage markers, enable **Map options → Show booth coverage markers** in a district, then tap a marker to choose among its linked booths. Numbers count distinct constituency/part pairs across the grouped villages. Markers are placed at representative village locations. To go directly to a known booth, choose **Find a booth**, select the assembly constituency, then select its roll booth number. Opening a booth automatically highlights its linked villages wherever a mapped location exists. The village picker in the booth record also includes linked LGD codes with no mapped location. The record also lists the linked LGD IDs and the number of source rows. Gummidipoondi (AC 1), Booth 22 links to Egumadurai, Sanaputhur and Annappa Naickankuppam. The coverage overlay represents village locations. The supplied tables contain no polling-station coordinates.
 
 ### Village locations
 
@@ -82,6 +88,7 @@ echo '78e82474de11dd5f244adec688864c3e27dd2e617d176b6bca06a03b6907fb00  /tmp/gp_
 python3 scripts/panchayat_booths.py /tmp/gp_mapping.csv tamil-nadu.zip
 python3 scripts/booth_markers.py
 python3 scripts/constituency_villages.py
+python3 scripts/village_rolls.py
 python3 scripts/startup_map.py
 python3 scripts/offline.py
 ```
